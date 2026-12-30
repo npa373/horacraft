@@ -20,7 +20,8 @@ const form = (over: Partial<BirthFormValues> = {}): BirthFormValues => ({
   day: "15",
   month: "5",
   year: "2538",
-  time: "08:30",
+  hour: "08",
+  minute: "30",
   cityId: "th-nakhon-ratchasima",
   ...over,
 });
@@ -125,14 +126,16 @@ describe("ฟอร์ม", () => {
     expect(Object.keys(errorsOf({ year: "2538", era: "CE" }))).toEqual(["date"]);
     expect(Object.keys(errorsOf({ year: "2600" }))).toEqual(["date"]);
     expect(Object.keys(errorsOf({ day: "31", month: "2" }))).toEqual(["date"]);
-    expect(Object.keys(errorsOf({ time: "" }))).toEqual(["time"]);
+    expect(Object.keys(errorsOf({ hour: "", minute: "" }))).toEqual(["time"]);
+    expect(Object.keys(errorsOf({ minute: "" }))).toEqual(["time"]);
+    expect(Object.keys(errorsOf({ hour: "25", minute: "00" }))).toEqual(["time"]);
     expect(Object.keys(errorsOf({ cityId: "" }))).toEqual(["place"]);
     expect(Object.keys(errorsOf({ lat: "15" }))).toEqual(["coordinates"]);
     expect(Object.keys(errorsOf({ cityId: "", lat: "15", lng: "100" }))).toEqual(["coordinates"]);
   });
 
   it("ไม่ทราบเวลาเกิดก็ส่งได้", () => {
-    const result = validateBirthForm(form({ time: "", timeUnknown: true }), today);
+    const result = validateBirthForm(form({ hour: "", minute: "", timeUnknown: true }), today);
     expect(result).toMatchObject({ ok: true, record: { time: null } });
   });
 

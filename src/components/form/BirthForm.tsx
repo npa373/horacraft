@@ -35,17 +35,14 @@ const TIME_ZONES = (() => {
 const ERROR_FIELD: Record<keyof BirthFormErrors, string> = {
   firstName: "first-name",
   date: "birth-day",
-  time: "birth-time",
+  time: "birth-hour",
   place: "birth-city",
   coordinates: "latitude",
 };
 
-/** กรอก 0830 แล้วแสดงเป็น 08:30 */
-const maskTime = (text: string) => {
-  if (/^\d{1,2}[:.]/.test(text)) return text.replace(".", ":").replace(/[^\d:]/g, "").slice(0, 5);
-  const digits = text.replace(/\D/g, "").slice(0, 4);
-  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
-};
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const HOURS = Array.from({ length: 24 }, (_, i) => pad2(i));
+const MINUTES = Array.from({ length: 60 }, (_, i) => pad2(i));
 
 function FieldError({ id, children }: { id: string; children?: string }) {
   return children ? (
@@ -267,21 +264,49 @@ function BirthFormFields({ hash }: { hash: string }) {
         legend="เวลาเกิด"
         hint="แบบ 24 ชั่วโมง ใช้เวลาท้องถิ่นของสถานที่เกิดตามสูติบัตร ระบบปรับเขตเวลาให้เอง"
       >
-        <label htmlFor="birth-time" className="sr-only">
-          เวลาเกิด ชั่วโมงและนาที
-        </label>
-        <input
-          id="birth-time"
-          className="field max-w-40 tracking-wide tabular-nums"
-          inputMode="numeric"
-          maxLength={5}
-          placeholder="เช่น 08:30"
-          value={values.timeUnknown ? "" : values.time}
-          disabled={values.timeUnknown}
-          onChange={(e) => update({ time: maskTime(e.target.value) }, "time")}
-          aria-invalid={Boolean(errors.time) || undefined}
-          aria-describedby={errors.time ? "birth-time-error" : undefined}
-        />
+        <div className="flex items-center gap-2.5">
+          <label htmlFor="birth-hour" className="sr-only">
+            ชั่วโมง
+          </label>
+          <select
+            id="birth-hour"
+            className="field w-28 px-2.5 tabular-nums"
+            value={values.timeUnknown ? "" : values.hour}
+            disabled={values.timeUnknown}
+            onChange={(e) => update({ hour: e.target.value }, "time")}
+            aria-invalid={Boolean(errors.time) || undefined}
+            aria-describedby={errors.time ? "birth-time-error" : undefined}
+          >
+            <option value="">ชั่วโมง</option>
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h}
+              </option>
+            ))}
+          </select>
+          <span aria-hidden="true" className="text-lg text-mist">
+            :
+          </span>
+          <label htmlFor="birth-minute" className="sr-only">
+            นาที
+          </label>
+          <select
+            id="birth-minute"
+            className="field w-28 px-2.5 tabular-nums"
+            value={values.timeUnknown ? "" : values.minute}
+            disabled={values.timeUnknown}
+            onChange={(e) => update({ minute: e.target.value }, "time")}
+            aria-invalid={Boolean(errors.time) || undefined}
+            aria-describedby={errors.time ? "birth-time-error" : undefined}
+          >
+            <option value="">นาที</option>
+            {MINUTES.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </div>
         <label className="mt-3 flex min-h-11 w-fit cursor-pointer items-center gap-3">
           <input
             type="checkbox"

@@ -5,10 +5,12 @@ import {
   isValidTimeZone,
   type CalendarDate,
 } from "./astrology/time";
-import { MIN_YEAR, formatTime, parseTime, type BirthRecord } from "./birth-params";
+import { MIN_YEAR, parseTime, type BirthRecord } from "./birth-params";
 import { findCity } from "./places";
 
 export type Era = "BE" | "CE";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 
 export interface BirthFormValues {
   firstName: string;
@@ -17,7 +19,9 @@ export interface BirthFormValues {
   day: string;
   month: string;
   year: string;
-  time: string;
+  /** ชั่วโมง 00–23 และนาที 00–59 เป็นสองสตริงเลขสองหลัก หรือ "" เมื่อยังไม่เลือก */
+  hour: string;
+  minute: string;
   timeUnknown: boolean;
   country: string;
   cityId: string;
@@ -37,7 +41,8 @@ export const EMPTY_FORM: BirthFormValues = {
   day: "",
   month: "",
   year: "",
-  time: "",
+  hour: "",
+  minute: "",
   timeUnknown: false,
   country: "TH",
   cityId: "",
@@ -55,7 +60,8 @@ export function formFromRecord(r: BirthRecord): BirthFormValues {
     day: String(r.date.day),
     month: String(r.date.month),
     year: String(gregorianToBuddhistYear(r.date.year, r.date.month)),
-    time: r.time ? formatTime(r.time) : "",
+    hour: r.time ? pad2(r.time.hour) : "",
+    minute: r.time ? pad2(r.time.minute) : "",
     timeUnknown: r.time === null,
     country: city?.country ?? "TH",
     cityId: city?.id ?? "",
@@ -131,11 +137,12 @@ export function validateBirthForm(
   if (parsed.status === "incomplete") errors.date = "เลือกวัน เดือน และกรอกปีเกิดเป็นตัวเลข 4 หลัก";
   else if (parsed.status === "invalid") errors.date = parsed.message;
 
-  const time = values.timeUnknown ? null : parseTime(values.time);
+  const time = values.timeUnknown ? null : parseTime(`${values.hour}:${values.minute}`);
   if (!values.timeUnknown && !time) {
-    errors.time = values.time.trim()
-      ? "เวลาต้องอยู่ระหว่าง 00:00 ถึง 23:59 เช่น 08:30 หรือ 21:15"
-      : "กรอกเวลาเกิด หรือเลือก “ไม่ทราบเวลาเกิดที่แน่นอน”";
+    errors.time =
+      values.hour || values.minute
+        ? "เลือกทั้งชั่วโมงและนาทีให้ครบ หรือเลือก “ไม่ทราบเวลาเกิดที่แน่นอน”"
+        : "กรอกเวลาเกิด หรือเลือก “ไม่ทราบเวลาเกิดที่แน่นอน”";
   }
 
   const city = findCity(values.cityId);
