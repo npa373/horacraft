@@ -1,5 +1,5 @@
-import { ELEMENTS, SIGNS, type NatalChart } from "@/lib/astrology";
-import { TREND_LABEL, type Reading } from "@/lib/reading";
+import { ELEMENTS, SIGNS, WESTERN_SIGNS, planetIn, type NatalChart } from "@/lib/astrology";
+import { TREND_LABEL, type Reading, type SystemMode } from "@/lib/reading";
 import { formatThaiDate } from "@/lib/format";
 import { formatTime } from "@/lib/birth-params";
 import { DISCLAIMER, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
@@ -9,9 +9,20 @@ export function lagnaTitle(chart: NatalChart): string {
   return chart.lagna.source === "ascendant" ? `ลัคนาราศี${sign}` : `ราศีเกิด${sign}`;
 }
 
+/** ดวงอาทิตย์ตามราศีสากล เช่น "Gemini (คนคู่)" */
+export const westernSignLabel = (sign: number) => `${WESTERN_SIGNS[sign].name} (${WESTERN_SIGNS[sign].gloss})`;
+
+/** หัวข้อราศีอาทิตย์ในโหมดสากล เช่น "ราศีคนคู่ (Gemini)" */
+export const westernSunTitle = (sign: number) => `ราศี${WESTERN_SIGNS[sign].gloss} (${WESTERN_SIGNS[sign].name})`;
+
+export const thaiSunSign = (chart: NatalChart) => SIGNS[planetIn(chart, 1).sign].name;
+
+/** ชื่อที่แสดงบนหัวรายงานและการ์ด ถ้าไม่ได้กรอกชื่อใช้คำว่า “เจ้าชะตา” */
 export function fullName(chart: NatalChart): string {
   return [chart.input.firstName, chart.input.lastName].filter(Boolean).join(" ");
 }
+
+export const displayName = (chart: NatalChart) => fullName(chart) || "เจ้าชะตา";
 
 export function birthLine(chart: NatalChart): string {
   const { date, time, place } = chart.input;
@@ -20,12 +31,40 @@ export function birthLine(chart: NatalChart): string {
 }
 
 /** สรุปคำทำนายเป็นข้อความล้วน สำหรับวางใน LINE หรือโน้ต */
-export function summaryText(chart: NatalChart, reading: Reading, url: string): string {
-  const { overview, timeline } = reading;
+export function summaryText(chart: NatalChart, reading: Reading, url: string, mode: SystemMode): string {
   const section = (title: string, body: string) => `【${title}】\n${body}`;
-  return [
+  const header = [
     `✦ ${SITE_NAME} | ${SITE_TAGLINE}`,
-    `${fullName(chart)}\nเกิด ${birthLine(chart)}`,
+    `${displayName(chart)}\nเกิด ${birthLine(chart)}`,
+  ];
+  const footer = `${DISCLAIMER}\nดูดวงของคุณได้ที่ ${url}`;
+
+  if (mode === "western") {
+    const w = reading.western;
+    const { western } = chart;
+    const rising = western.rising ? westernSignLabel(western.rising.sign) : "ยังไม่ทราบเวลาเกิด";
+    return [
+      ...header,
+      `โหราศาสตร์สากล\nSun ${westernSignLabel(western.sun.sign)} · Moon ${westernSignLabel(western.moon.sign)} · Rising ${rising}\n“${w.overview.epithet}” ${w.overview.definition}`,
+      section("พื้นดวง", `${w.overview.summary}\nจุดแข็ง: ${w.overview.strengths.join(", ")}`),
+      section("การเงิน", w.finance.summary),
+      section("ความรัก", w.love.summary),
+      section("สุขภาพ", w.health.summary),
+      section("ครอบครัว", w.family.summary),
+      section(
+        "แผนที่ชีวิต",
+        [
+          w.timeline.summary,
+          ...w.timeline.stages.map((s) => `• ${s.startAge}–${s.endAge} ปี ${s.label}`),
+        ].join("\n"),
+      ),
+      footer,
+    ].join("\n\n");
+  }
+
+  const { overview, timeline } = reading;
+  return [
+    ...header,
     `${lagnaTitle(chart)} ธาตุ${ELEMENTS[chart.element].name}\n“${overview.epithet}” ${overview.definition}`,
     section("พื้นดวง", `${overview.summary}\nจุดแข็ง: ${overview.strengths.join(", ")}`),
     section("การเงิน", reading.finance.summary),
@@ -41,6 +80,6 @@ export function summaryText(chart: NatalChart, reading: Reading, url: string): s
         ),
       ].join("\n"),
     ),
-    `${DISCLAIMER}\nดูดวงของคุณได้ที่ ${url}`,
+    footer,
   ].join("\n\n");
 }

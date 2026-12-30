@@ -1,10 +1,10 @@
-import { ELEMENTS, SIGNS, type NatalChart } from "@/lib/astrology";
+import { ELEMENTS, SIGNS, WESTERN_SIGNS, type NatalChart } from "@/lib/astrology";
 import { LOGO } from "@/lib/logo";
-import { TREND_LABEL, type Reading } from "@/lib/reading";
+import { TREND_LABEL, type Reading, type SystemMode } from "@/lib/reading";
 import { TREND_ICON } from "@/lib/trend-icon";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { WHEEL, longitudeAngle, placeMarks, polar, sectorPath, signAngle } from "@/lib/wheel";
-import { lagnaTitle } from "./summary";
+import { displayName, lagnaTitle } from "./summary";
 
 /** ขนาด IG Story / LINE VOOM */
 export const CARD = { width: 1080, height: 1920 } as const;
@@ -139,7 +139,12 @@ function drawWheel(
   ctx.restore();
 }
 
-export async function renderCard(chart: NatalChart, reading: Reading, host: string): Promise<Blob> {
+export async function renderCard(
+  chart: NatalChart,
+  reading: Reading,
+  host: string,
+  mode: SystemMode,
+): Promise<Blob> {
   const fonts = {
     sans: readFont("--font-plex-thai", "sans-serif"),
     serif: readFont("--font-noto-serif-thai", "serif"),
@@ -147,10 +152,12 @@ export async function renderCard(chart: NatalChart, reading: Reading, host: stri
   const band = reading.timeline.bands.find((b) => b.status === "current") ?? reading.timeline.bands[5];
   const age = reading.timeline.current.age;
   const title = lagnaTitle(chart);
-  const { epithet, definition } = reading.overview;
+  const { epithet, definition } = mode === "western" ? reading.western.overview : reading.overview;
+  const { western } = chart;
+  const westernLine = `Sun ${WESTERN_SIGNS[western.sun.sign].name} · Moon ${WESTERN_SIGNS[western.moon.sign].name} · Rising ${western.rising ? WESTERN_SIGNS[western.rising.sign].name : "–"}`;
   const topic = `${band.trend === "guard" ? "ใส่ใจเรื่อง" : "เด่นเรื่อง"}${band.topic}`;
 
-  const sample = `${title}${epithet}${definition}${topic}${chart.input.firstName}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}`;
+  const sample = `${title}${epithet}${definition}${topic}${displayName(chart)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}ราศีสากล${westernLine}`;
   await Promise.all(
     [`500 40px ${fonts.serif}`, `600 40px ${fonts.serif}`, `700 40px ${fonts.serif}`,
      `400 40px ${fonts.sans}`, `500 40px ${fonts.sans}`, `600 40px ${fonts.sans}`]
@@ -185,15 +192,17 @@ export async function renderCard(chart: NatalChart, reading: Reading, host: stri
     ctx.fillText(value, middle, y, CARD.width - 120);
   };
 
-  text(chart.input.firstName, 1050, `400 40px ${fonts.sans}`, COLOR.mist);
-  text(title, 1148, `600 84px ${fonts.serif}`, COLOR.ivory);
-  text(epithet, 1228, `500 48px ${fonts.serif}`, COLOR.gold);
+  // สองระบบบนการ์ดใบเดียว: ไทยอยู่กับหัวข้อ ส่วนสากลอยู่บรรทัดล่างของผังดวง
+  text(`ราศีสากล · ${westernLine}`, 1010, `500 32px ${fonts.sans}`, COLOR.gold);
+  text(displayName(chart), 1070, `400 40px ${fonts.sans}`, COLOR.mist);
+  text(title, 1168, `600 84px ${fonts.serif}`, COLOR.ivory);
+  text(epithet, 1248, `500 48px ${fonts.serif}`, COLOR.gold);
 
   ctx.font = `400 38px ${fonts.sans}`;
   const lines = wrapThai(definition, 820, (s) => ctx.measureText(s).width);
-  lines.forEach((l, i) => text(l, 1306 + i * 60, `400 38px ${fonts.sans}`, COLOR.ivory));
+  lines.forEach((l, i) => text(l, 1326 + i * 60, `400 38px ${fonts.sans}`, COLOR.ivory));
 
-  const divider = 1306 + lines.length * 60 + 4;
+  const divider = 1326 + lines.length * 60 + 4;
   ctx.strokeStyle = COLOR.line;
   ctx.lineWidth = 2;
   ctx.beginPath();

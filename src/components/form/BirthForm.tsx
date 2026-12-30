@@ -124,11 +124,11 @@ function BirthFormFields({ hash }: { hash: string }) {
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-8">
-      <Group legend="ชื่อ - นามสกุล" hint="ใช้วิเคราะห์อักษรตามหลักทักษา กรอกได้ทั้งไทยและอังกฤษ ภาษาไทยจะแม่นกว่า">
+      <Group legend="ชื่อ - นามสกุล (ไม่บังคับ)" hint="ใส่ไว้เพื่อดูผลวิเคราะห์ชื่อตามหลักทักษา กรอกได้ทั้งไทยและอังกฤษ ภาษาไทยจะแม่นกว่า ถ้าเว้นว่างจะดูดวงได้ตามปกติ">
         <div className="grid gap-4 xs:grid-cols-2">
           <div>
             <label htmlFor="first-name" className={labelClass}>
-              ชื่อ
+              ชื่อ (ไม่บังคับ)
             </label>
             <input
               id="first-name"
@@ -138,13 +138,11 @@ function BirthFormFields({ hash }: { hash: string }) {
               placeholder="เช่น ณัฐวุฒิ"
               value={values.firstName}
               onChange={(e) => update({ firstName: e.target.value }, "firstName")}
-              aria-invalid={Boolean(errors.firstName) || undefined}
-              aria-describedby={errors.firstName ? "first-name-error" : undefined}
             />
           </div>
           <div>
             <label htmlFor="last-name" className={labelClass}>
-              นามสกุล (เว้นว่างได้)
+              นามสกุล (ไม่บังคับ)
             </label>
             <input
               id="last-name"
@@ -157,7 +155,6 @@ function BirthFormFields({ hash }: { hash: string }) {
             />
           </div>
         </div>
-        <FieldError id="first-name-error">{errors.firstName}</FieldError>
       </Group>
 
       <Group legend="วันเดือนปีเกิด">

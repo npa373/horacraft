@@ -64,7 +64,9 @@ describe("คำทำนาย", () => {
 describe("ไม่ทราบเวลาเกิด", () => {
   it("ไม่กล่าวถึงลัคนาในคำทำนาย เพราะอ่านจากราศีเกิด", () => {
     for (let month = 1; month <= 12; month++) {
-      const texts = everyText(read({ time: null, date: { year: 1990, month, day: 20 } }));
+      // โหมดสากลมีลัคนาสากลที่ไม่ขึ้นกับราศีเกิด จึงตรวจเฉพาะโหมดไทย
+      const r = read({ time: null, date: { year: 1990, month, day: 20 } });
+      const texts = everyText({ ...r, western: null });
       expect(texts.filter((t) => t.includes("ลัคนา"))).toEqual([]);
     }
   });

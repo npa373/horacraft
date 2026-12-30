@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { HOUSES, SIGNS, computeChart, type NatalChart } from "@/lib/astrology";
+import { ELEMENTS, HOUSES, SIGNS, computeChart, type NatalChart } from "@/lib/astrology";
 import { decodeBirth, toBirthInput } from "@/lib/birth-params";
 import { parseDayKey, useHash, useTodayKey } from "@/lib/hooks";
-import { readingProvider, type Reading, type ThemeReading } from "@/lib/reading";
-import { lagnaTitle } from "@/lib/share/summary";
+import { readingProvider, type Reading, type SystemMode, type ThemeReading } from "@/lib/reading";
+import { lagnaTitle, westernSunTitle } from "@/lib/share/summary";
 import { LogoMark } from "../Logo";
 import { BlockList, Notice, Section } from "./Blocks";
 import { NameAnalysis } from "./NameAnalysis";
 import { Overview, PlanetTable } from "./Overview";
+import { SystemCompare } from "./SystemCompare";
 import { SectionNav, type NavItem } from "./SectionNav";
 import { ShareActions } from "./ShareActions";
 import { Timeline } from "./Timeline";
+import { WesternTimeline } from "./WesternTimeline";
 
 const NAV: readonly NavItem[] = [
   { id: "overview", label: "พื้นดวง" },
@@ -60,6 +62,7 @@ export function ReadingView() {
   const todayKey = useTodayKey();
   const [result, setResult] = useState<{ chart: NatalChart; reading: Reading } | null>(null);
   const [failedChart, setFailedChart] = useState<NatalChart | null>(null);
+  const [mode, setMode] = useState<SystemMode>("thai");
 
   const chart = useMemo(() => {
     const record = hash ? decodeBirth(hash) : null;
@@ -95,32 +98,53 @@ export function ReadingView() {
   }
 
   const { reading } = result;
+  const isWestern = mode === "western";
+  const westernSub = `ดวงอาทิตย์${westernSunTitle(chart.western.sun.sign)} · ธาตุ${ELEMENTS[chart.western.element].name}`;
   return (
     <main>
-      <Overview key={hash} chart={chart} reading={reading} editHref={`/${hash}`} />
+      <SystemCompare chart={chart} mode={mode} onModeChange={setMode} />
+      <Overview key={hash} chart={chart} reading={reading} editHref={`/${hash}`} mode={mode} />
       <SectionNav items={NAV} />
 
-      <Section id="overview" title="ภาพรวมและพื้นดวงชะตา" subtitle={lagnaTitle(chart)}>
-        <BlockList blocks={reading.overview.blocks} />
-        <div className="mt-14 grid gap-14">
-          <NameAnalysis chart={chart} reading={reading.overview.name} />
-          <PlanetTable chart={chart} />
-        </div>
+      <Section
+        id="overview"
+        title="ภาพรวมและพื้นดวงชะตา"
+        subtitle={isWestern ? westernSunTitle(chart.western.sun.sign) : lagnaTitle(chart)}
+      >
+        {isWestern ? (
+          <BlockList blocks={reading.western.overview.blocks} />
+        ) : (
+          <>
+            <BlockList blocks={reading.overview.blocks} />
+            <div className="mt-14 grid gap-14">
+              <NameAnalysis chart={chart} reading={reading.overview.name} />
+              <PlanetTable chart={chart} />
+            </div>
+          </>
+        )}
       </Section>
-      <Section id="finance" title="การเงิน" subtitle={houseSubtitle(chart, 1, 10)}>
-        <Theme theme={reading.finance} />
+      <Section id="finance" title="การเงิน" subtitle={isWestern ? westernSub : houseSubtitle(chart, 1, 10)}>
+        <Theme theme={isWestern ? reading.western.finance : reading.finance} />
       </Section>
-      <Section id="love" title="ความรักและคู่ครอง" subtitle={houseSubtitle(chart, 6)}>
-        <Theme theme={reading.love} />
+      <Section id="love" title="ความรักและคู่ครอง" subtitle={isWestern ? westernSub : houseSubtitle(chart, 6)}>
+        <Theme theme={isWestern ? reading.western.love : reading.love} />
       </Section>
-      <Section id="health" title="สุขภาพ" subtitle={houseSubtitle(chart, 5, 7)}>
-        <Theme theme={reading.health} />
+      <Section id="health" title="สุขภาพ" subtitle={isWestern ? westernSub : houseSubtitle(chart, 5, 7)}>
+        <Theme theme={isWestern ? reading.western.health : reading.health} />
       </Section>
-      <Section id="family" title="ครอบครัว" subtitle={houseSubtitle(chart, 3)}>
-        <Theme theme={reading.family} />
+      <Section id="family" title="ครอบครัว" subtitle={isWestern ? westernSub : houseSubtitle(chart, 3)}>
+        <Theme theme={isWestern ? reading.western.family : reading.family} />
       </Section>
-      <Section id="timeline" title="แผนที่ชีวิตตามช่วงอายุ" subtitle="อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา">
-        <Timeline key={hash} chart={chart} timeline={reading.timeline} />
+      <Section
+        id="timeline"
+        title="แผนที่ชีวิตตามช่วงอายุ"
+        subtitle={isWestern ? "อ่านจากช่วงวัยและวัฏจักรดาวสำคัญ" : "อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา"}
+      >
+        {isWestern ? (
+          <WesternTimeline timeline={reading.western.timeline} />
+        ) : (
+          <Timeline key={hash} chart={chart} timeline={reading.timeline} />
+        )}
       </Section>
 
       <div className="border-t border-line bg-surface">
@@ -129,7 +153,7 @@ export function ReadingView() {
             <h2 className="text-2xl">เก็บคำทำนายไว้ หรือส่งให้คนที่คุณอยากให้อ่าน</h2>
             <p className="mt-1 text-mist">การ์ดภาพขนาดพอดีสำหรับ IG Story และ LINE</p>
           </div>
-          <ShareActions chart={chart} reading={reading} />
+          <ShareActions chart={chart} reading={reading} mode={mode} />
         </div>
       </div>
     </main>

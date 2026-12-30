@@ -93,6 +93,45 @@ export interface TimelineReading {
   current: CurrentPeriod;
 }
 
+/** โหมดการอ่าน: โหราศาสตร์ไทย (นิรายนะ) หรือโหราศาสตร์สากล (เขตร้อน) */
+export type SystemMode = "thai" | "western";
+
+export interface WesternEvent {
+  kind: "jupiter" | "saturn" | "uranus";
+  title: string;
+  /** ช่วงอายุโดยประมาณ */
+  startAge: number;
+  endAge: number;
+  text: string;
+  status: "past" | "current" | "future";
+}
+
+export interface WesternStage {
+  label: string;
+  startAge: number;
+  endAge: number;
+  text: string;
+  status: "past" | "current" | "future";
+}
+
+export interface WesternTimelineReading {
+  summary: string;
+  /** อายุจริงของผู้อ่านตามวันที่วันนี้ */
+  age: number;
+  stages: WesternStage[];
+  events: WesternEvent[];
+}
+
+/** โหราศาสตร์สากล มีโครงสร้างเดียวกับโหมดไทย เพื่อให้หน้าจอใช้ส่วนประกอบเดิมได้ */
+export interface WesternReading {
+  overview: OverviewReading;
+  finance: ThemeReading;
+  love: ThemeReading;
+  health: ThemeReading;
+  family: ThemeReading;
+  timeline: WesternTimelineReading;
+}
+
 export interface Reading {
   overview: OverviewReading;
   finance: ThemeReading;
@@ -100,6 +139,7 @@ export interface Reading {
   health: ThemeReading;
   family: ThemeReading;
   timeline: TimelineReading;
+  western: WesternReading;
 }
 
 export interface ReadingContext {

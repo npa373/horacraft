@@ -44,6 +44,7 @@ import {
 } from "./corpus/overview";
 import { LAGNA_TEXT, MOON_TEXT } from "./corpus/signs";
 import { buildTimeline } from "./timeline";
+import { readWestern } from "./western";
 import type {
   NameReading,
   OverviewReading,
@@ -341,6 +342,7 @@ export function buildRuleBasedReading(context: ReadingContext): Reading {
     health: readHealth(chart),
     family: readFamily(chart),
     timeline: buildTimeline(context),
+    western: readWestern(context),
   };
 }
 

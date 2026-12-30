@@ -3,13 +3,20 @@ import {
   HOUSES,
   PLANET_IDS,
   SIGNS,
+  WESTERN_SIGNS,
   mod,
   type ElementId,
   type PlanetId,
   type ThaksaPlanet,
 } from "./constants";
 import { dignityOf, type Dignity } from "./dignity";
-import { lahiriAyanamsa, siderealAscendant, siderealLongitude } from "./ephemeris";
+import {
+  lahiriAyanamsa,
+  siderealAscendant,
+  siderealLongitude,
+  tropicalAscendant,
+  tropicalLongitude,
+} from "./ephemeris";
 import { analyseName, type NameAnalysis } from "./name";
 import { thaksaTable, type ThaksaRow } from "./thaksa";
 import {
@@ -54,6 +61,18 @@ export interface House {
   lord: ThaksaPlanet;
 }
 
+/** โหราศาสตร์สากล: ใช้ลองจิจูดเขตร้อน (อิงฤดูกาล) ไม่หักอายนางศะ */
+export interface WesternChart {
+  sun: { sign: number; degree: number };
+  moon: { sign: number; degree: number };
+  /** null เมื่อไม่ทราบเวลาเกิด เพราะลัคนาต้องใช้เวลาและพิกัด */
+  rising: { sign: number; degree: number } | null;
+  /** ธาตุของราศีอาทิตย์ */
+  element: ElementId;
+  /** นับธาตุจาก Sun, Moon และ Rising */
+  elementBalance: Record<ElementId, number>;
+}
+
 export interface NatalChart {
   input: BirthInput;
   instant: ZonedInstant;
@@ -75,6 +94,7 @@ export interface NatalChart {
   houses: House[];
   thaksa: ThaksaRow[];
   name: NameAnalysis;
+  western: WesternChart;
 }
 
 const signOf = (longitude: number) => Math.floor(mod(longitude, 360) / 30);
@@ -116,6 +136,13 @@ export function computeChart(input: BirthInput): NatalChart {
     if (p.planet >= 1 && p.planet <= 8) elementBalance[SIGNS[p.sign].element]++;
   }
 
+  const westernSun = tropicalLongitude(1, instant.utcMs);
+  const westernMoon = tropicalLongitude(2, instant.utcMs);
+  const westernRising = time ? tropicalAscendant(instant.utcMs, place.lat, place.lng) : null;
+  const westernBalance = Object.fromEntries(Object.keys(ELEMENTS).map((e) => [e, 0])) as Record<ElementId, number>;
+  const westernSigns = [westernSun, westernMoon, ...(westernRising === null ? [] : [westernRising])];
+  for (const longitude of westernSigns) westernBalance[WESTERN_SIGNS[signOf(longitude)].element]++;
+
   let sunSignUncertain = false;
   if (!time) {
     const start = zonedToUtc(date, { hour: 0, minute: 0 }, place.timezone).utcMs;
@@ -144,6 +171,14 @@ export function computeChart(input: BirthInput): NatalChart {
     }),
     thaksa: thaksaTable(day.planet),
     name: analyseName(input.firstName, input.lastName, day.planet),
+    western: {
+      sun: { sign: signOf(westernSun), degree: mod(westernSun, 30) },
+      moon: { sign: signOf(westernMoon), degree: mod(westernMoon, 30) },
+      rising:
+        westernRising === null ? null : { sign: signOf(westernRising), degree: mod(westernRising, 30) },
+      element: WESTERN_SIGNS[signOf(westernSun)].element,
+      elementBalance: westernBalance,
+    },
   };
 }
 

@@ -8,15 +8,23 @@ import {
   HOUSES,
   PLANETS,
   SIGNS,
+  WESTERN_SIGNS,
   type NatalChart,
 } from "@/lib/astrology";
 import { formatDegree, formatOffset } from "@/lib/format";
-import type { Reading } from "@/lib/reading";
-import { birthLine, fullName, lagnaTitle } from "@/lib/share/summary";
+import type { Reading, SystemMode } from "@/lib/reading";
+import { birthLine, displayName, lagnaTitle, westernSunTitle } from "@/lib/share/summary";
 import { houseOf } from "@/lib/wheel";
 import { NatalWheel } from "../NatalWheel";
 import { Notice } from "./Blocks";
 import { ShareActions } from "./ShareActions";
+
+function westernNotices(chart: NatalChart): string[] {
+  if (chart.input.time) return [];
+  return [
+    "ยังไม่ทราบเวลาเกิด ดวงอาทิตย์และดวงจันทร์ยังใช้ได้ แต่ลัคนาต้องใช้เวลาเกิดที่แน่นอน และตำแหน่งดวงจันทร์อาจคลาดได้ราว 7° เมื่อทราบเวลาแล้วกลับมากรอกใหม่",
+  ];
+}
 
 function notices(chart: NatalChart): string[] {
   const out: string[] = [];
@@ -49,17 +57,90 @@ function notices(chart: NatalChart): string[] {
   return out;
 }
 
-export function Overview({ chart, reading, editHref }: { chart: NatalChart; reading: Reading; editHref: string }) {
-  const { overview } = reading;
+/** โหมดสากล: ดวงอาทิตย์ จันทร์ และลัคนา แทนผังดวงราศีจักร */
+function BigThree({ chart }: { chart: NatalChart }) {
+  const { western } = chart;
+  const rows = [
+    { label: "ดวงอาทิตย์ (Sun)", note: "ตัวตนแกนหลัก", sign: western.sun.sign, degree: western.sun.degree },
+    { label: "ดวงจันทร์ (Moon)", note: "โลกภายในและความต้องการทางใจ", sign: western.moon.sign, degree: western.moon.degree },
+    {
+      label: "ลัคนา (Rising)",
+      note: "ภาพแรกที่คนเห็น",
+      sign: western.rising?.sign ?? null,
+      degree: western.rising?.degree ?? null,
+    },
+  ];
+  const total = Object.values(western.elementBalance).reduce((a, b) => a + b, 0);
+  return (
+    <div className="border border-line bg-surface p-6 md:p-8">
+      <h2 className="text-xl">ตำแหน่งหลัก (Big 3)</h2>
+      <ul className="mt-4">
+        {rows.map((r) => (
+          <li key={r.label} className="flex items-center justify-between gap-4 border-b border-line py-4 last:border-0">
+            <div>
+              <p className="text-[0.9375rem] text-mist">
+                {r.label} · {r.note}
+              </p>
+              <p className="mt-1 font-serif text-2xl">
+                {r.sign === null ? "ยังไม่ทราบเวลาเกิด" : WESTERN_SIGNS[r.sign].name}
+                {r.sign !== null && (
+                  <span className="ml-2 font-sans text-base text-mist">({WESTERN_SIGNS[r.sign].gloss})</span>
+                )}
+              </p>
+            </div>
+            <p className="shrink-0 tabular-nums text-mist">{r.degree === null ? "–" : formatDegree(r.degree)}</p>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6">
+        <p className="text-[0.9375rem] text-mist">สัดส่วนธาตุจากสามตำแหน่งนี้</p>
+        <ul className="mt-3 grid gap-2">
+          {(Object.keys(ELEMENTS) as (keyof typeof ELEMENTS)[]).map((e) => (
+            <li key={e} className="flex items-center gap-4">
+              <span className="w-12 text-[0.9375rem]">{ELEMENTS[e].name}</span>
+              <span className="flex gap-1.5" aria-label={`ธาตุ${ELEMENTS[e].name} ${western.elementBalance[e]} จาก ${total}`}>
+                {Array.from({ length: total }, (_, i) => (
+                  <span
+                    key={i}
+                    aria-hidden="true"
+                    className={`size-3 rounded-full border ${
+                      i < western.elementBalance[e] ? "border-gold bg-gold" : "border-line"
+                    }`}
+                  />
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function Overview({
+  chart,
+  reading,
+  editHref,
+  mode,
+}: {
+  chart: NatalChart;
+  reading: Reading;
+  editHref: string;
+  mode: SystemMode;
+}) {
+  const isWestern = mode === "western";
+  const overview = isWestern ? reading.western.overview : reading.overview;
   const [selected, setSelected] = useState<number | null>(null);
   const sign = selected ?? chart.lagna.sign;
   const house = HOUSES[houseOf(sign, chart.lagna.sign)];
   const inside = chart.planets.filter((p) => p.sign === sign);
+  const title = isWestern ? westernSunTitle(chart.western.sun.sign) : lagnaTitle(chart);
+  const alerts = isWestern ? westernNotices(chart) : notices(chart);
 
   return (
     <div className="shell grid gap-x-16 gap-y-10 pt-10 pb-14 md:pt-14 md:pb-20 lg:grid-cols-[minmax(0,1fr)_29rem]">
       <div className="min-w-0">
-        <p className="text-lg">{fullName(chart)}</p>
+        <p className="text-lg">{displayName(chart)}</p>
         <p className="text-mist">
           {birthLine(chart)}{" "}
           <Link href={editHref} className="whitespace-nowrap text-gold underline underline-offset-4 hover:text-ivory">
@@ -67,7 +148,7 @@ export function Overview({ chart, reading, editHref }: { chart: NatalChart; read
           </Link>
         </p>
 
-        <h1 className="mt-7 text-4xl leading-[1.4] md:text-5xl md:leading-[1.4]">{lagnaTitle(chart)}</h1>
+        <h1 className="mt-7 text-4xl leading-[1.4] md:text-5xl md:leading-[1.4]">{title}</h1>
         <p className="mt-1 font-serif text-2xl text-gold">{overview.epithet}</p>
         <p className="mt-4 max-w-xl text-lg leading-[1.8]">{overview.definition}</p>
 
@@ -95,44 +176,50 @@ export function Overview({ chart, reading, editHref }: { chart: NatalChart; read
         </dl>
 
         <div className="mt-9">
-          <ShareActions chart={chart} reading={reading} />
+          <ShareActions chart={chart} reading={reading} mode={mode} />
         </div>
       </div>
 
       <div className="mx-auto w-full max-w-md lg:max-w-none">
-        <NatalWheel
-          planets={chart.planets}
-          lagna={chart.lagna.source === "ascendant" ? chart.lagna : null}
-          selected={selected}
-          onSelect={(s) => setSelected((prev) => (prev === s ? null : s))}
-          label={`ผังดวงราศีจักร ${lagnaTitle(chart)} รายละเอียดตำแหน่งดาวอยู่ในตารางด้านล่าง`}
-        >
-          <g textAnchor="middle">
-            <text x={200} y={202} fontSize={24} fontWeight={500} className="font-serif" fill="var(--color-gold)">
-              {SIGNS[chart.lagna.sign].name}
-            </text>
-            <text x={200} y={225} fontSize={14} className="font-sans" fill="var(--color-mist)">
-              ธาตุ{ELEMENTS[chart.element].name}
-            </text>
-          </g>
-        </NatalWheel>
-        <div aria-live="polite" className="mt-4 min-h-20 text-center">
-          <p>
-            <span className="font-medium">
-              ราศี{SIGNS[sign].name} ภพ{house.name}
-            </span>{" "}
-            <span className="text-mist">{house.meaning}</span>
-          </p>
-          <p className="text-[0.9375rem] text-mist">
-            {inside.length ? `มี${inside.map((p) => PLANETS[p.planet].name).join(" ")}สถิต` : "ไม่มีดาวสถิต"}
-            {selected === null && " · แตะช่องราศีเพื่อดูภพอื่น"}
-          </p>
-        </div>
+        {isWestern ? (
+          <BigThree chart={chart} />
+        ) : (
+          <>
+            <NatalWheel
+              planets={chart.planets}
+              lagna={chart.lagna.source === "ascendant" ? chart.lagna : null}
+              selected={selected}
+              onSelect={(s) => setSelected((prev) => (prev === s ? null : s))}
+              label={`ผังดวงราศีจักร ${lagnaTitle(chart)} รายละเอียดตำแหน่งดาวอยู่ในตารางด้านล่าง`}
+            >
+              <g textAnchor="middle">
+                <text x={200} y={202} fontSize={24} fontWeight={500} className="font-serif" fill="var(--color-gold)">
+                  {SIGNS[chart.lagna.sign].name}
+                </text>
+                <text x={200} y={225} fontSize={14} className="font-sans" fill="var(--color-mist)">
+                  ธาตุ{ELEMENTS[chart.element].name}
+                </text>
+              </g>
+            </NatalWheel>
+            <div aria-live="polite" className="mt-4 min-h-20 text-center">
+              <p>
+                <span className="font-medium">
+                  ราศี{SIGNS[sign].name} ภพ{house.name}
+                </span>{" "}
+                <span className="text-mist">{house.meaning}</span>
+              </p>
+              <p className="text-[0.9375rem] text-mist">
+                {inside.length ? `มี${inside.map((p) => PLANETS[p.planet].name).join(" ")}สถิต` : "ไม่มีดาวสถิต"}
+                {selected === null && " · แตะช่องราศีเพื่อดูภพอื่น"}
+              </p>
+            </div>
+          </>
+        )}
       </div>
 
-      {notices(chart).length > 0 && (
+      {alerts.length > 0 && (
         <div className="grid gap-3 lg:col-span-2">
-          {notices(chart).map((n) => (
+          {alerts.map((n) => (
             <Notice key={n}>{n}</Notice>
           ))}
         </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { NatalChart } from "@/lib/astrology";
-import type { Reading } from "@/lib/reading";
+import type { Reading, SystemMode } from "@/lib/reading";
 import { summaryText } from "@/lib/share/summary";
 
 async function copyText(text: string): Promise<boolean> {
@@ -25,7 +25,7 @@ async function copyText(text: string): Promise<boolean> {
 
 const FILE_NAME = "horacraft-card.png";
 
-export function ShareActions({ chart, reading }: { chart: NatalChart; reading: Reading }) {
+export function ShareActions({ chart, reading, mode }: { chart: NatalChart; reading: Reading; mode: SystemMode }) {
   const [copyState, setCopyState] = useState<"idle" | "done" | "failed">("idle");
   const [cardState, setCardState] = useState<"idle" | "working" | "failed">("idle");
   const [card, setCard] = useState<{ url: string; file: File } | null>(null);
@@ -44,7 +44,7 @@ export function ShareActions({ chart, reading }: { chart: NatalChart; reading: R
   }, [copyState]);
 
   const copy = async () => {
-    const ok = await copyText(summaryText(chart, reading, window.location.origin));
+    const ok = await copyText(summaryText(chart, reading, window.location.origin, mode));
     setCopyState(ok ? "done" : "failed");
   };
 
@@ -52,7 +52,7 @@ export function ShareActions({ chart, reading }: { chart: NatalChart; reading: R
     setCardState("working");
     try {
       const { renderCard } = await import("@/lib/share/card");
-      const blob = await renderCard(chart, reading, window.location.host);
+      const blob = await renderCard(chart, reading, window.location.host, mode);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;

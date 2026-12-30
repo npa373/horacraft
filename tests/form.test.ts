@@ -85,7 +85,6 @@ describe("ข้อมูลเกิดใน URL", () => {
 
   it.each([
     "",
-    "#d=1995-05-15&t=08:30&p=th-bangkok",
     "#n=a&d=1995-02-30&p=th-bangkok",
     "#n=a&d=1995-05-15&t=25:00&p=th-bangkok",
     "#n=a&d=1995-05-15&p=no-such-city",
@@ -121,7 +120,7 @@ describe("ฟอร์ม", () => {
   });
 
   it("แจ้งข้อผิดพลาดเฉพาะช่อง", () => {
-    expect(Object.keys(errorsOf({ firstName: " " }))).toEqual(["firstName"]);
+    expect(Object.keys(errorsOf({ firstName: " " }))).toEqual([]);
     expect(Object.keys(errorsOf({ year: "1995" }))).toEqual(["date"]);
     expect(Object.keys(errorsOf({ year: "2538", era: "CE" }))).toEqual(["date"]);
     expect(Object.keys(errorsOf({ year: "2600" }))).toEqual(["date"]);

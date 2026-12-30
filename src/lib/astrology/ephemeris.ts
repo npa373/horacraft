@@ -50,23 +50,27 @@ const BODY_OF: Partial<Record<PlanetId, Body>> = {
   0: Body.Uranus,
 };
 
+/** ลองจิจูดแบบเขตร้อน (tropical, ฤดูกาล) ของดาวดวงที่ 0–7 และจันทร์ ณ เวลา UTC หน่วยองศา 0–360 */
+export function tropicalLongitude(planet: PlanetId, utcMs: number): number {
+  const time = new AstroTime(new Date(utcMs));
+  const nutation = e_tilt(time).dpsi / 3600;
+  let raw: number;
+  if (planet === 1) raw = SunPosition(time).elon;
+  else if (planet === 2) raw = EclipticGeoMoon(time).lon;
+  else raw = Ecliptic(GeoVector(BODY_OF[planet]!, time, true)).elon;
+  return mod(raw - nutation, 360);
+}
+
 /** ลองจิจูดแบบนิรายนะ (sidereal, Lahiri) ของดาว ณ เวลา UTC หน่วยองศา 0–360 */
 export function siderealLongitude(planet: PlanetId, utcMs: number): number {
   if (planet === 9) return thaiKetu(utcMs);
   const ayanamsa = lahiriAyanamsa(utcMs);
   if (planet === 8) return mod(meanNodeTropical(utcMs) - ayanamsa, 360);
-
-  const time = new AstroTime(new Date(utcMs));
-  const nutation = e_tilt(time).dpsi / 3600;
-  let tropical: number;
-  if (planet === 1) tropical = SunPosition(time).elon;
-  else if (planet === 2) tropical = EclipticGeoMoon(time).lon;
-  else tropical = Ecliptic(GeoVector(BODY_OF[planet]!, time, true)).elon;
-  return mod(tropical - nutation - ayanamsa, 360);
+  return mod(tropicalLongitude(planet, utcMs) - ayanamsa, 360);
 }
 
-/** ลองจิจูดลัคนา (จุดที่ขอบฟ้าตะวันออกตัดสุริยวิถี) แบบนิรายนะ */
-export function siderealAscendant(utcMs: number, lat: number, lng: number): number {
+/** ลองจิจูดลัคนาแบบเขตร้อน (จุดที่ขอบฟ้าตะวันออกตัดสุริยวิถี) */
+export function tropicalAscendant(utcMs: number, lat: number, lng: number): number {
   const time = new AstroTime(new Date(utcMs));
   const tilt = e_tilt(time);
   const eps = tilt.tobl * DEG;
@@ -82,5 +86,10 @@ export function siderealAscendant(utcMs: number, lat: number, lng: number): numb
   // เหนือเส้นอาร์กติกจุดตัดอาจสลับข้าง ลัคนาต้องอยู่ทางตะวันออกของเมอริเดียนเสมอ
   if (mod((asc - mc) / DEG, 360) > 180) asc += Math.PI;
 
-  return mod(asc / DEG - tilt.dpsi / 3600 - lahiriAyanamsa(utcMs), 360);
+  return mod(asc / DEG - tilt.dpsi / 3600, 360);
+}
+
+/** ลองจิจูดลัคนาแบบนิรายนะ */
+export function siderealAscendant(utcMs: number, lat: number, lng: number): number {
+  return mod(tropicalAscendant(utcMs, lat, lng) - lahiriAyanamsa(utcMs), 360);
 }

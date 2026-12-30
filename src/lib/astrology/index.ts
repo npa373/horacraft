@@ -5,4 +5,11 @@ export * from "./thaksa";
 export * from "./name";
 export * from "./chart";
 export * from "./periods";
-export { lahiriAyanamsa, siderealAscendant, siderealLongitude, thaiKetu } from "./ephemeris";
+export {
+  lahiriAyanamsa,
+  siderealAscendant,
+  siderealLongitude,
+  thaiKetu,
+  tropicalAscendant,
+  tropicalLongitude,
+} from "./ephemeris";

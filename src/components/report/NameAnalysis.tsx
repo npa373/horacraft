@@ -7,6 +7,7 @@ import {
   type NatalChart,
 } from "@/lib/astrology";
 import type { NameReading } from "@/lib/reading";
+import { Notice } from "./Blocks";
 
 /** สระและเครื่องหมายที่ต้องเกาะพยัญชนะ แสดงคู่กับขีดแทนตัวพยัญชนะ */
 const COMBINING = /^[\u0e31\u0e33-\u0e3a]$/;
@@ -68,10 +69,15 @@ function ThaksaGrid({ chart }: { chart: NatalChart }) {
 }
 
 export function NameAnalysis({ chart, reading }: { chart: NatalChart; reading: NameReading | null }) {
+  const noName = chart.input.firstName === "" && chart.input.lastName === "";
   return (
     <div>
-      <h3 className="text-xl">ชื่อ-นามสกุลตามหลักทักษา</h3>
-      {reading ? (
+      <h3 className="text-xl">{noName ? "ทักษาเดิม" : "ชื่อ-นามสกุลตามหลักทักษา"}</h3>
+      {noName ? (
+        <div className="mt-4 max-w-[42rem]">
+          <Notice>กรอกชื่อ-นามสกุลเพิ่มเติมเพื่อดูผลวิเคราะห์ทักษาชื่อ</Notice>
+        </div>
+      ) : reading ? (
         <>
           <div className="mt-5 grid gap-5">
             <Letters letters={chart.name.first} />

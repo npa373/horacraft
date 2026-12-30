@@ -131,7 +131,6 @@ export function validateBirthForm(
 ): { ok: true; record: BirthRecord } | { ok: false; errors: BirthFormErrors } {
   const errors: BirthFormErrors = {};
   const firstName = values.firstName.trim();
-  if (!firstName) errors.firstName = "กรอกชื่อ เพื่อใช้วิเคราะห์อักษรตามหลักทักษา";
 
   const parsed = parseFormDate(values, today);
   if (parsed.status === "incomplete") errors.date = "เลือกวัน เดือน และกรอกปีเกิดเป็นตัวเลข 4 หลัก";

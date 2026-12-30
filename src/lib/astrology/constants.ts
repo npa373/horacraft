@@ -75,3 +75,19 @@ export const HOUSES: readonly { name: string; meaning: string }[] = [
 export const THAI_NUMERALS = "๐๑๒๓๔๕๖๗๘๙";
 
 export const mod = (n: number, m: number): number => ((n % m) + m) % m;
+
+/** 12 ราศีแบบสากล (เขตร้อน) เริ่มที่ Aries = 0 ธาตุตรงกับลำดับเดียวกับราศีไทย */
+export const WESTERN_SIGNS: readonly { name: string; gloss: string; element: ElementId }[] = [
+  { name: "Aries", gloss: "แกะ", element: "fire" },
+  { name: "Taurus", gloss: "วัว", element: "earth" },
+  { name: "Gemini", gloss: "คนคู่", element: "air" },
+  { name: "Cancer", gloss: "ปู", element: "water" },
+  { name: "Leo", gloss: "สิงห์", element: "fire" },
+  { name: "Virgo", gloss: "หญิงสาว", element: "earth" },
+  { name: "Libra", gloss: "คันชั่ง", element: "air" },
+  { name: "Scorpio", gloss: "แมงป่อง", element: "water" },
+  { name: "Sagittarius", gloss: "คนยิงธนู", element: "fire" },
+  { name: "Capricorn", gloss: "แพะทะเล", element: "earth" },
+  { name: "Aquarius", gloss: "คนแบกหม้อน้ำ", element: "air" },
+  { name: "Pisces", gloss: "ปลา", element: "water" },
+];

@@ -54,7 +54,7 @@ export function decodeBirth(hash: string): BirthRecord | null {
   const firstName = (p.get("n") ?? "").trim().slice(0, NAME_MAX);
   const lastName = (p.get("s") ?? "").trim().slice(0, NAME_MAX);
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.get("d") ?? "");
-  if (!firstName || !d) return null;
+  if (!d) return null;
 
   const date = { year: Number(d[1]), month: Number(d[2]), day: Number(d[3]) };
   if (!isValidDate(date) || date.year < MIN_YEAR) return null;
