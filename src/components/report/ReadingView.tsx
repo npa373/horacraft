@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ELEMENTS, HOUSES, SIGNS, computeChart, type NatalChart } from "@/lib/astrology";
+import { ELEMENTS, HOUSES, SIGNS, STEMS, computeChart, stemNature, type NatalChart } from "@/lib/astrology";
 import { decodeBirth, toBirthInput } from "@/lib/birth-params";
 import { parseDayKey, useHash, useTodayKey } from "@/lib/hooks";
 import { readingProvider, type Reading, type SystemMode, type ThemeReading } from "@/lib/reading";
-import { lagnaTitle, westernSunTitle } from "@/lib/share/summary";
+import { modeTitle, pillarsLine, westernSunTitle } from "@/lib/share/summary";
 import { LogoMark } from "../Logo";
 import { BlockList, Notice, Section } from "./Blocks";
+import { ChineseTimeline } from "./ChineseTimeline";
 import { NameAnalysis } from "./NameAnalysis";
 import { Overview, PlanetTable } from "./Overview";
 import { SystemCompare } from "./SystemCompare";
-import { FourPillarsTable } from "./FourPillars";
 import { SectionNav, type NavItem } from "./SectionNav";
 import { ShareActions } from "./ShareActions";
 import { Timeline } from "./Timeline";
@@ -99,8 +99,23 @@ export function ReadingView() {
   }
 
   const { reading } = result;
-  const isWestern = mode === "western";
-  const westernSub = `ดวงอาทิตย์${westernSunTitle(chart.western.sun.sign)} · ธาตุ${ELEMENTS[chart.western.element].name}`;
+  const themes = mode === "thai" ? reading : reading[mode];
+  // โหมดไทยอ่านจากภพของแต่ละเรื่อง อีกสองระบบอ่านจากตำแหน่งหลักเดียวกันทุกเรื่อง
+  const subtitle = (...houses: number[]) => {
+    if (mode === "western") {
+      return `ดวงอาทิตย์${westernSunTitle(chart.western.sun.sign)} · ธาตุ${ELEMENTS[chart.western.element].name}`;
+    }
+    if (mode === "chinese") {
+      return `ดิถี${stemNature(chart.bazi.dayMaster)} (${STEMS[chart.bazi.dayMaster].han})`;
+    }
+    return houseSubtitle(chart, ...houses);
+  };
+  const timelineSubtitle = {
+    thai: "อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา",
+    western: "อ่านจากช่วงวัยและวัฏจักรดาวสำคัญ",
+    chinese: "อ่านจากเสาทั้งสี่และปีจร",
+  }[mode];
+
   return (
     <main>
       <SystemCompare chart={chart} mode={mode} onModeChange={setMode} />
@@ -110,43 +125,32 @@ export function ReadingView() {
       <Section
         id="overview"
         title="ภาพรวมและพื้นดวงชะตา"
-        subtitle={isWestern ? westernSunTitle(chart.western.sun.sign) : lagnaTitle(chart)}
+        subtitle={mode === "chinese" ? pillarsLine(chart) : modeTitle(chart, mode)}
       >
-        {isWestern ? (
-          <BlockList blocks={reading.western.overview.blocks} />
-        ) : (
-          <>
-            <BlockList blocks={reading.overview.blocks} />
-            <div className="mt-14 grid gap-14">
-              <NameAnalysis chart={chart} reading={reading.overview.name} />
-              <FourPillarsTable chart={chart} />
-              <PlanetTable chart={chart} />
-            </div>
-          </>
+        <BlockList blocks={themes.overview.blocks} />
+        {mode === "thai" && (
+          <div className="mt-14 grid gap-14">
+            <NameAnalysis chart={chart} reading={reading.overview.name} />
+            <PlanetTable chart={chart} />
+          </div>
         )}
       </Section>
-      <Section id="finance" title="การเงิน" subtitle={isWestern ? westernSub : houseSubtitle(chart, 1, 10)}>
-        <Theme theme={isWestern ? reading.western.finance : reading.finance} />
+      <Section id="finance" title="การเงิน" subtitle={subtitle(1, 10)}>
+        <Theme theme={themes.finance} />
       </Section>
-      <Section id="love" title="ความรักและคู่ครอง" subtitle={isWestern ? westernSub : houseSubtitle(chart, 6)}>
-        <Theme theme={isWestern ? reading.western.love : reading.love} />
+      <Section id="love" title="ความรักและคู่ครอง" subtitle={subtitle(6)}>
+        <Theme theme={themes.love} />
       </Section>
-      <Section id="health" title="สุขภาพ" subtitle={isWestern ? westernSub : houseSubtitle(chart, 5, 7)}>
-        <Theme theme={isWestern ? reading.western.health : reading.health} />
+      <Section id="health" title="สุขภาพ" subtitle={subtitle(5, 7)}>
+        <Theme theme={themes.health} />
       </Section>
-      <Section id="family" title="ครอบครัว" subtitle={isWestern ? westernSub : houseSubtitle(chart, 3)}>
-        <Theme theme={isWestern ? reading.western.family : reading.family} />
+      <Section id="family" title="ครอบครัว" subtitle={subtitle(3)}>
+        <Theme theme={themes.family} />
       </Section>
-      <Section
-        id="timeline"
-        title="แผนที่ชีวิตตามช่วงอายุ"
-        subtitle={isWestern ? "อ่านจากช่วงวัยและวัฏจักรดาวสำคัญ" : "อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา"}
-      >
-        {isWestern ? (
-          <WesternTimeline timeline={reading.western.timeline} />
-        ) : (
-          <Timeline key={hash} chart={chart} timeline={reading.timeline} />
-        )}
+      <Section id="timeline" title="แผนที่ชีวิตตามช่วงอายุ" subtitle={timelineSubtitle}>
+        {mode === "thai" && <Timeline key={hash} chart={chart} timeline={reading.timeline} />}
+        {mode === "western" && <WesternTimeline timeline={reading.western.timeline} />}
+        {mode === "chinese" && <ChineseTimeline timeline={reading.chinese.timeline} />}
       </Section>
 
       <div className="border-t border-line bg-surface">

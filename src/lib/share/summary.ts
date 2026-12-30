@@ -1,4 +1,14 @@
-import { ELEMENTS, SIGNS, WESTERN_SIGNS, planetIn, type NatalChart } from "@/lib/astrology";
+import {
+  BRANCHES,
+  ELEMENTS,
+  SIGNS,
+  STEMS,
+  WESTERN_SIGNS,
+  pillarHan,
+  planetIn,
+  stemNature,
+  type NatalChart,
+} from "@/lib/astrology";
 import { TREND_LABEL, type Reading, type SystemMode } from "@/lib/reading";
 import { formatThaiDate } from "@/lib/format";
 import { formatTime } from "@/lib/birth-params";
@@ -14,6 +24,25 @@ export const westernSignLabel = (sign: number) => `${WESTERN_SIGNS[sign].name} (
 
 /** หัวข้อราศีอาทิตย์ในโหมดสากล เช่น "ราศีคนคู่ (Gemini)" */
 export const westernSunTitle = (sign: number) => `ราศี${WESTERN_SIGNS[sign].gloss} (${WESTERN_SIGNS[sign].name})`;
+
+/** หัวข้อดิถีในโหมดจีน เช่น "ดิถีไฟหยาง (丙)" */
+export const dayMasterTitle = ({ bazi }: NatalChart) =>
+  `ดิถี${stemNature(bazi.dayMaster)} (${STEMS[bazi.dayMaster].han})`;
+
+/** เช่น "ปี 乙亥 · เดือน 辛巳 · วัน 丙午 · ยาม 壬辰" */
+export const pillarsLine = ({ bazi }: NatalChart) =>
+  [
+    `ปี ${pillarHan(bazi.year)}`,
+    `เดือน ${pillarHan(bazi.month)}`,
+    `วัน ${pillarHan(bazi.day)}`,
+    bazi.hour ? `ยาม ${pillarHan(bazi.hour)}` : "ไม่ทราบยาม",
+  ].join(" · ");
+
+/** หัวข้อหลักของรายงานและการ์ดตามโหมด */
+export function modeTitle(chart: NatalChart, mode: SystemMode): string {
+  if (mode === "western") return westernSunTitle(chart.western.sun.sign);
+  return mode === "chinese" ? dayMasterTitle(chart) : lagnaTitle(chart);
+}
 
 export const thaiSunSign = (chart: NatalChart) => SIGNS[planetIn(chart, 1).sign].name;
 
@@ -56,6 +85,29 @@ export function summaryText(chart: NatalChart, reading: Reading, url: string, mo
         [
           w.timeline.summary,
           ...w.timeline.stages.map((s) => `• ${s.startAge}–${s.endAge} ปี ${s.label}`),
+        ].join("\n"),
+      ),
+      footer,
+    ].join("\n\n");
+  }
+
+  if (mode === "chinese") {
+    const c = reading.chinese;
+    return [
+      ...header,
+      `โหราศาสตร์จีน (ซื่อจู่ปาจื้อ)\n${pillarsLine(chart)}\n${dayMasterTitle(chart)} ปี${BRANCHES[chart.bazi.year.branch].animal}\n“${c.overview.epithet}” ${c.overview.definition}`,
+      section("พื้นดวง", `${c.overview.summary}\nจุดแข็ง: ${c.overview.strengths.join(", ")}`),
+      section("การเงิน", c.finance.summary),
+      section("ความรัก", c.love.summary),
+      section("สุขภาพ", c.health.summary),
+      section("ครอบครัว", c.family.summary),
+      section(
+        "แผนที่ชีวิต",
+        [
+          c.timeline.summary,
+          ...c.timeline.years.map(
+            (y) => `• พ.ศ. ${y.year + 543} ปี${BRANCHES[y.pillar.branch].animal} ${y.title}${y.status === "current" ? " (ปีนี้)" : ""}`,
+          ),
         ].join("\n"),
       ),
       footer,

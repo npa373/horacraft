@@ -1,10 +1,19 @@
-import { ELEMENTS, SIGNS, WESTERN_SIGNS, type NatalChart } from "@/lib/astrology";
+import {
+  BRANCHES,
+  ELEMENTS,
+  SIGNS,
+  STEMS,
+  WESTERN_SIGNS,
+  pillarHan,
+  stemNature,
+  type NatalChart,
+} from "@/lib/astrology";
 import { LOGO } from "@/lib/logo";
 import { TREND_LABEL, type Reading, type SystemMode } from "@/lib/reading";
 import { TREND_ICON } from "@/lib/trend-icon";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { WHEEL, longitudeAngle, placeMarks, polar, sectorPath, signAngle } from "@/lib/wheel";
-import { displayName, lagnaTitle } from "./summary";
+import { displayName, lagnaTitle, modeTitle } from "./summary";
 
 /** ขนาด IG Story / LINE VOOM */
 export const CARD = { width: 1080, height: 1920 } as const;
@@ -139,6 +148,48 @@ function drawWheel(
   ctx.restore();
 }
 
+/** ฟอนต์จีนของเครื่องผู้ใช้ ฟอนต์ไทยของเว็บไม่มีอักษรจีน */
+const HAN_FONT = '"PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+
+/** โหมดจีน: สี่เสาแปดอักษรแทนผังดวง */
+function drawPillars(ctx: CanvasRenderingContext2D, chart: NatalChart, sans: string) {
+  const { bazi } = chart;
+  const columns = [
+    { label: "ปี", pillar: bazi.year },
+    { label: "เดือน", pillar: bazi.month },
+    { label: "วัน", pillar: bazi.day },
+    { label: "ยาม", pillar: bazi.hour },
+  ];
+  const width = 215;
+  const left = (CARD.width - width * columns.length) / 2;
+  const put = (value: string, x: number, y: number, font: string, color: string) => {
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  };
+  ctx.textAlign = "center";
+  ctx.strokeStyle = COLOR.gold;
+  ctx.lineWidth = 2;
+  ctx.fillStyle = "rgba(212, 175, 55, 0.12)";
+  ctx.fillRect(left + width * 2, 330, width, 600);
+  ctx.strokeRect(left, 330, width * columns.length, 600);
+  columns.forEach(({ label, pillar }, i) => {
+    const x = left + width * (i + 0.5);
+    if (i > 0) {
+      ctx.strokeStyle = COLOR.line;
+      ctx.beginPath();
+      ctx.moveTo(left + width * i, 330);
+      ctx.lineTo(left + width * i, 930);
+      ctx.stroke();
+    }
+    put(label, x, 394, `400 34px ${sans}`, COLOR.mist);
+    put(pillar ? STEMS[pillar.stem].han : "–", x, 540, `500 112px ${HAN_FONT}`, i === 2 ? COLOR.gold : COLOR.ivory);
+    put(pillar ? stemNature(pillar.stem) : "ไม่ทราบ", x, 606, `400 32px ${sans}`, COLOR.mist);
+    put(pillar ? BRANCHES[pillar.branch].han : "–", x, 800, `500 112px ${HAN_FONT}`, COLOR.ivory);
+    put(pillar ? BRANCHES[pillar.branch].animal : "ไม่ทราบ", x, 866, `400 32px ${sans}`, COLOR.mist);
+  });
+}
+
 export async function renderCard(
   chart: NatalChart,
   reading: Reading,
@@ -151,13 +202,22 @@ export async function renderCard(
   };
   const band = reading.timeline.bands.find((b) => b.status === "current") ?? reading.timeline.bands[5];
   const age = reading.timeline.current.age;
-  const title = lagnaTitle(chart);
-  const { epithet, definition } = mode === "western" ? reading.western.overview : reading.overview;
+  const title = modeTitle(chart, mode);
+  const { epithet, definition } = (mode === "thai" ? reading : reading[mode]).overview;
   const { western } = chart;
   const westernLine = `Sun ${WESTERN_SIGNS[western.sun.sign].name} · Moon ${WESTERN_SIGNS[western.moon.sign].name} · Rising ${western.rising ? WESTERN_SIGNS[western.rising.sign].name : "–"}`;
+  const annual = reading.chinese.timeline.years[0];
+  const annualLine = `ปี พ.ศ. ${annual.year + 543} ${BRANCHES[annual.pillar.branch].animal} (${pillarHan(annual.pillar)})`;
+  // บรรทัดใต้ผังบอกผลของอีกระบบ ให้การ์ดใบเดียวเห็นได้มากกว่าหนึ่งระบบ
+  const secondLine =
+    mode === "thai"
+      ? `ราศีสากล · ${westernLine}`
+      : mode === "western"
+        ? `ผังดวงไทย ${lagnaTitle(chart)}`
+        : `นักษัตรปี${BRANCHES[chart.bazi.year.branch].animal} · ผังดวงไทย ${lagnaTitle(chart)}`;
   const topic = `${band.trend === "guard" ? "ใส่ใจเรื่อง" : "เด่นเรื่อง"}${band.topic}`;
 
-  const sample = `${title}${epithet}${definition}${topic}${displayName(chart)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}ราศีสากล${westernLine}`;
+  const sample = `${title}${epithet}${definition}${topic}${displayName(chart)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}${secondLine}${westernLine}${annualLine}${annual.title}`;
   await Promise.all(
     [`500 40px ${fonts.serif}`, `600 40px ${fonts.serif}`, `700 40px ${fonts.serif}`,
      `400 40px ${fonts.sans}`, `500 40px ${fonts.sans}`, `600 40px ${fonts.sans}`]
@@ -183,7 +243,8 @@ export async function renderCard(
   ctx.textAlign = "left";
   ctx.fillText(SITE_NAME, brandX + 106, 217);
 
-  drawWheel(ctx, chart, { x: middle - 340, y: 282, size: 680 }, fonts);
+  if (mode === "chinese") drawPillars(ctx, chart, fonts.sans);
+  else drawWheel(ctx, chart, { x: middle - 340, y: 282, size: 680 }, fonts);
 
   const text = (value: string, y: number, font: string, color: string) => {
     ctx.font = font;
@@ -192,8 +253,7 @@ export async function renderCard(
     ctx.fillText(value, middle, y, CARD.width - 120);
   };
 
-  // สองระบบบนการ์ดใบเดียว: ไทยอยู่กับหัวข้อ ส่วนสากลอยู่บรรทัดล่างของผังดวง
-  text(`ราศีสากล · ${westernLine}`, 1010, `500 32px ${fonts.sans}`, COLOR.gold);
+  text(secondLine, 1010, `500 32px ${fonts.sans}`, COLOR.gold);
   text(displayName(chart), 1070, `400 40px ${fonts.sans}`, COLOR.mist);
   text(title, 1168, `600 84px ${fonts.serif}`, COLOR.ivory);
   text(epithet, 1248, `500 48px ${fonts.serif}`, COLOR.gold);
@@ -210,26 +270,31 @@ export async function renderCard(
   ctx.lineTo(middle + 60, divider);
   ctx.stroke();
 
-  text(`อายุ ${age} ปี อยู่ใน${band.stage} (${band.label})`, divider + 70, `400 34px ${fonts.sans}`, COLOR.mist);
+  if (mode === "chinese") {
+    text(annualLine, divider + 70, `400 34px ${fonts.sans}, ${HAN_FONT}`, COLOR.mist);
+    text(annual.title, divider + 146, `600 50px ${fonts.serif}`, COLOR.ivory);
+  } else {
+    text(`อายุ ${age} ปี อยู่ใน${band.stage} (${band.label})`, divider + 70, `400 34px ${fonts.sans}`, COLOR.mist);
 
-  ctx.font = `600 50px ${fonts.serif}`;
-  const trend = TREND_LABEL[band.trend];
-  const trendWidth = 56 + 18 + ctx.measureText(trend).width;
-  const trendX = middle - trendWidth / 2;
-  ctx.save();
-  ctx.translate(trendX, divider + 96);
-  ctx.scale(56 / 24, 56 / 24);
-  ctx.strokeStyle = COLOR.gold;
-  ctx.lineWidth = 1.5;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke(new Path2D(TREND_ICON[band.trend]));
-  ctx.restore();
-  ctx.fillStyle = COLOR.ivory;
-  ctx.textAlign = "left";
-  ctx.fillText(trend, trendX + 74, divider + 142);
+    ctx.font = `600 50px ${fonts.serif}`;
+    const trend = TREND_LABEL[band.trend];
+    const trendWidth = 56 + 18 + ctx.measureText(trend).width;
+    const trendX = middle - trendWidth / 2;
+    ctx.save();
+    ctx.translate(trendX, divider + 96);
+    ctx.scale(56 / 24, 56 / 24);
+    ctx.strokeStyle = COLOR.gold;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke(new Path2D(TREND_ICON[band.trend]));
+    ctx.restore();
+    ctx.fillStyle = COLOR.ivory;
+    ctx.textAlign = "left";
+    ctx.fillText(trend, trendX + 74, divider + 142);
 
-  text(topic, divider + 208, `400 38px ${fonts.sans}`, COLOR.ivory);
+    text(topic, divider + 208, `400 38px ${fonts.sans}`, COLOR.ivory);
+  }
 
   text(SITE_TAGLINE, 1796, `400 30px ${fonts.sans}`, COLOR.mist);
   text(host, 1842, `500 30px ${fonts.sans}`, COLOR.gold);

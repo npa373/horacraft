@@ -2,6 +2,7 @@ import type {
   BhumiId,
   CalendarDate,
   NatalChart,
+  Pillar,
   PlanetRelation,
   ThaksaPlanet,
 } from "@/lib/astrology";
@@ -93,8 +94,8 @@ export interface TimelineReading {
   current: CurrentPeriod;
 }
 
-/** โหมดการอ่าน: โหราศาสตร์ไทย (นิรายนะ) หรือโหราศาสตร์สากล (เขตร้อน) */
-export type SystemMode = "thai" | "western";
+/** โหมดการอ่าน: โหราศาสตร์ไทย (นิรายนะ) สากล (สายนะ) หรือจีน (ซื่อจู่ปาจื้อ) */
+export type SystemMode = "thai" | "western" | "chinese";
 
 export interface WesternEvent {
   kind: "jupiter" | "saturn" | "uranus";
@@ -132,6 +133,34 @@ export interface WesternReading {
   timeline: WesternTimelineReading;
 }
 
+/** ปีจรแบบจีน เริ่มราว 4 กุมภาพันธ์ของปีนั้น */
+export interface ChineseYear {
+  /** ปี ค.ศ. */
+  year: number;
+  pillar: Pillar;
+  title: string;
+  text: string;
+  /** ความสัมพันธ์ของนักษัตรปีจรกับดวง เช่น ปีชง */
+  relations: string[];
+  status: "current" | "future";
+}
+
+export interface ChineseTimelineReading {
+  summary: string;
+  age: number;
+  stages: WesternStage[];
+  years: ChineseYear[];
+}
+
+export interface ChineseReading {
+  overview: OverviewReading;
+  finance: ThemeReading;
+  love: ThemeReading;
+  health: ThemeReading;
+  family: ThemeReading;
+  timeline: ChineseTimelineReading;
+}
+
 export interface Reading {
   overview: OverviewReading;
   finance: ThemeReading;
@@ -140,6 +169,7 @@ export interface Reading {
   family: ThemeReading;
   timeline: TimelineReading;
   western: WesternReading;
+  chinese: ChineseReading;
 }
 
 export interface ReadingContext {

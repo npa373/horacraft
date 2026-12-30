@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  BRANCHES,
   DIGNITY_NAMES,
   ELEMENTS,
   HOUSES,
@@ -13,10 +14,11 @@ import {
 } from "@/lib/astrology";
 import { formatDegree, formatOffset } from "@/lib/format";
 import type { Reading, SystemMode } from "@/lib/reading";
-import { birthLine, displayName, lagnaTitle, westernSunTitle } from "@/lib/share/summary";
+import { birthLine, displayName, lagnaTitle, modeTitle } from "@/lib/share/summary";
 import { houseOf } from "@/lib/wheel";
 import { NatalWheel } from "../NatalWheel";
 import { Notice } from "./Blocks";
+import { FourPillarsPanel } from "./FourPillars";
 import { ShareActions } from "./ShareActions";
 
 function westernNotices(chart: NatalChart): string[] {
@@ -24,6 +26,27 @@ function westernNotices(chart: NatalChart): string[] {
   return [
     "ยังไม่ทราบเวลาเกิด ดวงอาทิตย์และดวงจันทร์ยังใช้ได้ แต่ลัคนาต้องใช้เวลาเกิดที่แน่นอน และตำแหน่งดวงจันทร์อาจคลาดได้ราว 7° เมื่อทราบเวลาแล้วกลับมากรอกใหม่",
   ];
+}
+
+function chineseNotices({ input, bazi }: NatalChart): string[] {
+  const out: string[] = [];
+  if (!input.time) {
+    out.push(
+      "ยังไม่ทราบเวลาเกิด จึงอ่านจากสามเสา (ปี เดือน วัน) หากเกิดตั้งแต่ 23:00 น. ตำรานับเสาวันเป็นวันถัดไป ซึ่งจะทำให้ดิถีเปลี่ยน",
+    );
+  }
+  if (bazi.termUncertain) {
+    out.push("วันเกิดของคุณเป็นวันเปลี่ยนสารทพอดี เสาเดือน (และเสาปีหากเกิดต้นกุมภาพันธ์) อาจเปลี่ยนได้เมื่อทราบเวลาเกิด");
+  }
+  if (bazi.dstMinutes > 0) {
+    out.push(`ขณะเกิดพื้นที่นั้นใช้เวลาออมแสง เสาวันและเสายามจึงคำนวณจากเวลามาตรฐาน คือหักออก ${bazi.dstMinutes} นาที`);
+  }
+  if (bazi.solarHourBranch !== null) {
+    out.push(
+      `เสายามใช้เวลามาตรฐานของพื้นที่ หากใช้เวลาดวงอาทิตย์จริงตามลองจิจูดอย่างที่บางสำนักทำ จะได้ยาม${BRANCHES[bazi.solarHourBranch].animal}แทน`,
+    );
+  }
+  return out;
 }
 
 function notices(chart: NatalChart): string[] {
@@ -128,14 +151,13 @@ export function Overview({
   editHref: string;
   mode: SystemMode;
 }) {
-  const isWestern = mode === "western";
-  const overview = isWestern ? reading.western.overview : reading.overview;
+  const { overview } = mode === "thai" ? reading : reading[mode];
   const [selected, setSelected] = useState<number | null>(null);
   const sign = selected ?? chart.lagna.sign;
   const house = HOUSES[houseOf(sign, chart.lagna.sign)];
   const inside = chart.planets.filter((p) => p.sign === sign);
-  const title = isWestern ? westernSunTitle(chart.western.sun.sign) : lagnaTitle(chart);
-  const alerts = isWestern ? westernNotices(chart) : notices(chart);
+  const title = modeTitle(chart, mode);
+  const alerts = { thai: notices, western: westernNotices, chinese: chineseNotices }[mode](chart);
 
   return (
     <div className="shell grid gap-x-16 gap-y-10 pt-10 pb-14 md:pt-14 md:pb-20 lg:grid-cols-[minmax(0,1fr)_29rem]">
@@ -181,9 +203,9 @@ export function Overview({
       </div>
 
       <div className="mx-auto w-full max-w-md lg:max-w-none">
-        {isWestern ? (
-          <BigThree chart={chart} />
-        ) : (
+        {mode === "western" && <BigThree chart={chart} />}
+        {mode === "chinese" && <FourPillarsPanel chart={chart} />}
+        {mode === "thai" && (
           <>
             <NatalWheel
               planets={chart.planets}

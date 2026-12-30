@@ -17,6 +17,27 @@ function Status({ status }: { status: WesternStage["status"] }) {
   );
 }
 
+export function StageList({ stages }: { stages: readonly WesternStage[] }) {
+  return (
+    <ol className="mt-5 grid max-w-[42rem] gap-4">
+      {stages.map((s) => (
+        <li
+          key={s.label}
+          className={`border-l-2 pl-5 ${s.status === "current" ? "border-gold" : "border-line"} ${
+            s.status === "past" ? "opacity-75" : ""
+          }`}
+        >
+          <p className="text-[0.9375rem]">
+            <span className="text-gold">{range(s.startAge, s.endAge)}</span> · <Status status={s.status} />
+          </p>
+          <p className="mt-1 font-serif text-xl">{s.label}</p>
+          <p className="mt-1 leading-relaxed">{s.text}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** แผนที่ชีวิตแบบสากล: ช่วงวัยและวัฏจักรดาวสำคัญ */
 export function WesternTimeline({ timeline }: { timeline: WesternTimelineReading }) {
   return (
@@ -24,22 +45,7 @@ export function WesternTimeline({ timeline }: { timeline: WesternTimelineReading
       <p className="max-w-[42rem] text-mist">{timeline.summary}</p>
 
       <h3 className="mt-10 text-xl">ช่วงวัย</h3>
-      <ol className="mt-5 grid max-w-[42rem] gap-4">
-        {timeline.stages.map((s) => (
-          <li
-            key={s.label}
-            className={`border-l-2 pl-5 ${s.status === "current" ? "border-gold" : "border-line"} ${
-              s.status === "past" ? "opacity-75" : ""
-            }`}
-          >
-            <p className="text-[0.9375rem]">
-              <span className="text-gold">{range(s.startAge, s.endAge)}</span> · <Status status={s.status} />
-            </p>
-            <p className="mt-1 font-serif text-xl">{s.label}</p>
-            <p className="mt-1 leading-relaxed">{s.text}</p>
-          </li>
-        ))}
-      </ol>
+      <StageList stages={timeline.stages} />
 
       <h3 className="mt-14 text-xl">เหตุการณ์สำคัญตามวัฏจักรดาว</h3>
       <ol className="mt-5 grid max-w-[42rem] gap-4">

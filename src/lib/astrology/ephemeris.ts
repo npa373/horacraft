@@ -50,7 +50,7 @@ const BODY_OF: Partial<Record<PlanetId, Body>> = {
   0: Body.Uranus,
 };
 
-/** ลองจิจูดแบบเขตร้อน (tropical, ฤดูกาล) ของดาวดวงที่ 0–7 และจันทร์ ณ เวลา UTC หน่วยองศา 0–360 */
+/** ลองจิจูดแบบสายนะ (tropical, ฤดูกาล) ของดาวดวงที่ 0–7 และจันทร์ ณ เวลา UTC หน่วยองศา 0–360 */
 export function tropicalLongitude(planet: PlanetId, utcMs: number): number {
   const time = new AstroTime(new Date(utcMs));
   const nutation = e_tilt(time).dpsi / 3600;
@@ -69,7 +69,7 @@ export function siderealLongitude(planet: PlanetId, utcMs: number): number {
   return mod(tropicalLongitude(planet, utcMs) - ayanamsa, 360);
 }
 
-/** ลองจิจูดลัคนาแบบเขตร้อน (จุดที่ขอบฟ้าตะวันออกตัดสุริยวิถี) */
+/** ลองจิจูดลัคนาแบบสายนะ (จุดที่ขอบฟ้าตะวันออกตัดสุริยวิถี) */
 export function tropicalAscendant(utcMs: number, lat: number, lng: number): number {
   const time = new AstroTime(new Date(utcMs));
   const tilt = e_tilt(time);

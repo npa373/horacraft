@@ -76,7 +76,7 @@ export const THAI_NUMERALS = "๐๑๒๓๔๕๖๗๘๙";
 
 export const mod = (n: number, m: number): number => ((n % m) + m) % m;
 
-/** 12 ราศีแบบสากล (เขตร้อน) เริ่มที่ Aries = 0 ธาตุตรงกับลำดับเดียวกับราศีไทย */
+/** 12 ราศีแบบสากล (สายนะ) เริ่มที่ Aries = 0 ธาตุตรงกับลำดับเดียวกับราศีไทย */
 export const WESTERN_SIGNS: readonly { name: string; gloss: string; element: ElementId }[] = [
   { name: "Aries", gloss: "แกะ", element: "fire" },
   { name: "Taurus", gloss: "วัว", element: "earth" },

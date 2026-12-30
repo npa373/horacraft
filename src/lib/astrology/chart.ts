@@ -62,7 +62,7 @@ export interface House {
   lord: ThaksaPlanet;
 }
 
-/** โหราศาสตร์สากล: ใช้ลองจิจูดเขตร้อน (อิงฤดูกาล) ไม่หักอายนางศะ */
+/** โหราศาสตร์สากล: ใช้ลองจิจูดสายนะ (อิงฤดูกาล) ไม่หักอายนางศะ */
 export interface WesternChart {
   sun: { sign: number; degree: number };
   moon: { sign: number; degree: number };
@@ -174,7 +174,7 @@ export function computeChart(input: BirthInput): NatalChart {
     }),
     thaksa: thaksaTable(day.planet),
     name: analyseName(input.firstName, input.lastName, day.planet),
-    bazi: computeFourPillars(date, time, place.timezone),
+    bazi: computeFourPillars(date, time, place.timezone, place.lng),
     western: {
       sun: { sign: signOf(westernSun), degree: mod(westernSun, 30) },
       moon: { sign: signOf(westernMoon), degree: mod(westernMoon, 30) },
