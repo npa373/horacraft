@@ -1,5 +1,6 @@
 import cities from "@/data/cities.json";
 import countries from "@/data/countries.json";
+import type { Lang } from "./i18n";
 
 export interface City {
   id: string;
@@ -28,9 +29,10 @@ export const findCity = (id: string) => CITY_BY_ID.get(id);
 export const findCountry = (code: string) => COUNTRY_BY_CODE.get(code);
 export const citiesOf = (code: string) => CITIES.filter((c) => c.country === code);
 
-export function placeLabel(city: City): string {
-  const country = findCountry(city.country)?.th ?? "";
-  return country && country !== city.th ? `${city.th} ${country}` : city.th;
+export function placeLabel(city: City, lang: Lang = "th"): string {
+  const country = findCountry(city.country)?.[lang] ?? "";
+  if (!country || country === city[lang]) return city[lang];
+  return `${city[lang]}${lang === "th" ? " " : ", "}${country}`;
 }
 
 /** ตัดช่องว่าง ตัวพิมพ์ และเครื่องหมายกำกับอักษรโรมัน เพื่อให้ค้นหาได้ยืดหยุ่น */

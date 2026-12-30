@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "../Lang";
 
 export interface NavItem {
   id: string;
@@ -12,6 +13,7 @@ export interface NavItem {
  * เพราะส่วน hash ของ URL ใช้เก็บข้อมูลเกิดอยู่
  */
 export function SectionNav({ items }: { items: readonly NavItem[] }) {
+  const { t } = useLang();
   const [active, setActive] = useState(items[0].id);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -47,7 +49,7 @@ export function SectionNav({ items }: { items: readonly NavItem[] }) {
   };
 
   return (
-    <nav aria-label="ส่วนของคำทำนาย" className="sticky top-0 z-20 border-y border-line bg-midnight">
+    <nav aria-label={t("ส่วนของคำทำนาย", "Sections of the reading")} className="sticky top-0 z-20 border-y border-line bg-midnight">
       <ul ref={listRef} className="shell scroll-quiet relative flex gap-1 overflow-x-auto">
         {items.map((item) => (
           <li key={item.id} className="shrink-0">

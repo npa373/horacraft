@@ -9,6 +9,7 @@ import {
   signAngle,
   type WheelPlanet,
 } from "@/lib/wheel";
+import { useLang } from "./Lang";
 
 interface Props {
   planets: readonly WheelPlanet[];
@@ -33,6 +34,7 @@ export function NatalWheel({
   children,
   className = "",
 }: Props) {
+  const { n } = useLang();
   const { center, outer, signInner, hub, size } = WHEEL;
   return (
     <svg
@@ -109,19 +111,19 @@ export function NatalWheel({
               fontWeight={isLagna ? 600 : 400}
               fill={isLagna ? "var(--color-gold)" : "var(--color-mist)"}
             >
-              {sign.short}
+              {n.signShort(i)}
             </text>
           );
         })}
       </g>
 
       <g textAnchor="middle" className="font-serif">
-        {placeMarks(planets, lagna).map((m) => (
+        {placeMarks(planets, lagna, n).map((m) => (
           <text
             key={m.key}
             x={m.x}
             y={m.y + 7}
-            fontSize={21}
+            fontSize={n.markSize}
             fontWeight={m.isLagna ? 700 : 500}
             fill={m.isLagna ? "var(--color-gold)" : "var(--color-ivory)"}
           >

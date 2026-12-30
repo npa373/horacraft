@@ -1,17 +1,12 @@
-import {
-  PLANETS,
-  RELATION_NAMES,
-  dateAtAge,
-  gregorianToBuddhistYear,
-  lifePeriods,
-  type NatalChart,
-} from "@/lib/astrology";
-import { formatAge, formatMonthYear, formatThaiDate } from "@/lib/format";
-import { TREND_LABEL, type LifeBand, type TimelineReading, type Trend } from "@/lib/reading";
+import { dateAtAge, lifePeriods, type NatalChart } from "@/lib/astrology";
+import { formatAge, formatDate, formatMonthYear, yearIn } from "@/lib/format";
+import { trendLabel, type LifeBand, type TimelineReading, type Trend } from "@/lib/reading";
 import { TREND_ICON } from "@/lib/trend-icon";
 import { RhythmChart } from "./RhythmChart";
+import { useLang } from "../Lang";
 
 function TrendMark({ trend, className = "" }: { trend: Trend; className?: string }) {
+  const { lang } = useLang();
   return (
     <span className={`inline-flex items-center gap-2 font-medium ${className}`}>
       <svg
@@ -24,32 +19,33 @@ function TrendMark({ trend, className = "" }: { trend: Trend; className?: string
       >
         <path d={TREND_ICON[trend]} />
       </svg>
-      {TREND_LABEL[trend]}
+      {trendLabel(trend, lang)}
     </span>
   );
 }
 
 function CurrentPanel({ timeline }: { timeline: TimelineReading }) {
+  const { lang, t, n } = useLang();
   const c = timeline.current;
   return (
     <div className="rounded-md bg-surface px-5 py-6 md:px-8 md:py-8">
-      <p className="text-mist">ตอนนี้คุณอายุ {c.age} ปี</p>
+      <p className="text-mist">{t("ตอนนี้คุณอายุ ", "You are now ")}{c.age}{t(" ปี", " years old")}</p>
       <h3 className="mt-1 text-2xl">{c.title}</h3>
       <p className="mt-2 flex flex-wrap items-center gap-x-2">
         <TrendMark trend={c.trend} />
-        <span>จนถึง {formatThaiDate(c.subEnds)}</span>
+        <span>{t("จนถึง ", "until ")}{formatDate(c.subEnds, lang)}</span>
       </p>
       <dl className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
         <div>
-          <dt className="text-[0.9375rem] text-mist">ดาวเสวยอายุ</dt>
+          <dt className="text-[0.9375rem] text-mist">{t("ดาวเสวยอายุ", "Ruling planet")}</dt>
           <dd>
-            {PLANETS[c.planet].name} ถึง {formatThaiDate(c.mainEnds)}
+            {n.planet(c.planet)}{t(" ถึง ", " until ")}{formatDate(c.mainEnds, lang)}
           </dd>
         </div>
         <div>
-          <dt className="text-[0.9375rem] text-mist">ดาวแทรก</dt>
+          <dt className="text-[0.9375rem] text-mist">{t("ดาวแทรก", "Sub-period planet")}</dt>
           <dd>
-            {PLANETS[c.sub].name} ถึง {formatThaiDate(c.subEnds)}
+            {n.planet(c.sub)}{t(" ถึง ", " until ")}{formatDate(c.subEnds, lang)}
           </dd>
         </div>
       </dl>
@@ -57,16 +53,14 @@ function CurrentPanel({ timeline }: { timeline: TimelineReading }) {
         {c.paragraphs.map((p) => (
           <p key={p}>{p}</p>
         ))}
-        <p className="text-mist">
-          จุดเปลี่ยนใหญ่ครั้งถัดไปคืออายุ {c.endAge} ปี ({formatMonthYear(c.mainEnds)}) เมื่อดาว
-          {PLANETS[c.nextPlanet].name}เข้าเสวยอายุ
-        </p>
+        <p className="text-mist">{t("จุดเปลี่ยนใหญ่ครั้งถัดไปคืออายุ ", "Your next big turning point is at age ")}{c.endAge}{t(" ปี (", " (")}{formatMonthYear(c.mainEnds, lang)}{t(") เมื่อดาว", "), when ")}{n.planet(c.nextPlanet)}{t("เข้าเสวยอายุ", " begins to rule.")}</p>
       </div>
     </div>
   );
 }
 
 function Band({ band, now }: { band: LifeBand; now: TimelineReading["current"] }) {
+  const { lang, t, n } = useLang();
   const current = band.status === "current";
   return (
     <li className="relative pl-8 md:pl-10">
@@ -82,7 +76,7 @@ function Band({ band, now }: { band: LifeBand; now: TimelineReading["current"] }
         }`}
       />
       <div className={current ? "-mx-3 rounded-md border border-gold/60 px-3 py-4 md:-mx-6 md:px-6 md:py-6" : ""}>
-        {current && <p className="mb-1 font-medium text-gold">คุณอยู่ตรงนี้ อายุ {now.age} ปี</p>}
+        {current && <p className="mb-1 font-medium text-gold">{t("คุณอยู่ตรงนี้ อายุ ", "You are here, age ")}{now.age}{t(" ปี", "")}</p>}
         <h3 className="text-2xl">
           {band.label} {band.stage}
         </h3>
@@ -90,19 +84,16 @@ function Band({ band, now }: { band: LifeBand; now: TimelineReading["current"] }
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
           <TrendMark trend={band.trend} />
           <span>
-            {band.trend === "guard" ? "ใส่ใจเรื่อง" : "เด่นเรื่อง"}
+            {band.trend === "guard" ? t("ใส่ใจเรื่อง", "Look after: ") : t("เด่นเรื่อง", "Focus: ")}
             {band.topic}
           </span>
         </p>
         {current && now.trend !== band.trend && (
-          <p className="mt-1 max-w-[42rem]">
-            ภาพรวมทั้งช่วงวัยเป็น{TREND_LABEL[band.trend]} แม้ขณะนี้จะอยู่ใน{TREND_LABEL[now.trend]}ตามดาวแทรก
-          </p>
+          <p className="mt-1 max-w-[42rem]">{t("ภาพรวมทั้งช่วงวัยเป็น", "Overall this stage is a ")}{trendLabel(band.trend, lang)}{t(" แม้ขณะนี้จะอยู่ใน", ", although your current sub-period is a ")}{trendLabel(now.trend, lang)}{t("ตามดาวแทรก", ".")}</p>
         )}
-        <p className="mt-2 text-[0.9375rem] text-mist">
-          ดาวเสวยอายุ{" "}
+        <p className="mt-2 text-[0.9375rem] text-mist">{t("ดาวเสวยอายุ", "Ruling planets:")}{" "}
           {band.periods
-            .map((p) => `${PLANETS[p.planet].name} ${p.startAge}–${p.endAge}`)
+            .map((p) => `${n.planet(p.planet)} ${p.startAge}–${p.endAge}`)
             .join(" · ")}
         </p>
         <div className="mt-4 grid max-w-[42rem] gap-4">
@@ -112,16 +103,14 @@ function Band({ band, now }: { band: LifeBand; now: TimelineReading["current"] }
           <p>
             <span className="font-medium text-gold">{band.closing.label}</span> {band.closing.text}
           </p>
-          {band.turningPoints.map((t) => (
-            <p key={t.age} className="flex gap-3 border-t border-line pt-4">
+          {band.turningPoints.map((p) => (
+            <p key={p.age} className="flex gap-3 border-t border-line pt-4">
               <svg viewBox="0 0 24 24" aria-hidden="true" className="mt-1 size-5 shrink-0 fill-gold">
                 <path d="M12 2 14.2 9.8 22 12 14.2 14.2 12 22 9.8 14.2 2 12 9.8 9.8Z" />
               </svg>
               <span>
-                <span className="font-medium">
-                  จุดเปลี่ยนอายุ {t.age} ปี (พ.ศ. {t.year})
-                </span>{" "}
-                ดาว{PLANETS[t.planet].name}เข้าเสวยอายุ เริ่ม{t.title}
+                <span className="font-medium">{t("จุดเปลี่ยนอายุ ", "Turning point at age ")}{p.age}{t(" ปี (พ.ศ. ", " (")}{p.year})
+                </span>{" "}{t("ดาว", "")}{n.planet(p.planet)}{t("เข้าเสวยอายุ เริ่ม", " begins to rule: ")}{p.title}
               </span>
             </p>
           ))}
@@ -132,16 +121,12 @@ function Band({ band, now }: { band: LifeBand; now: TimelineReading["current"] }
 }
 
 function PeriodTable({ chart }: { chart: NatalChart }) {
+  const { lang, t, n } = useLang();
   const birth = chart.input.date;
-  const year = (age: number) => {
-    const d = dateAtAge(birth, age);
-    return gregorianToBuddhistYear(d.year, d.month);
-  };
+  const year = (age: number) => yearIn(lang, dateAtAge(birth, age));
   return (
     <details className="group border-y border-line">
-      <summary className="flex min-h-14 py-2 items-center justify-between gap-4 hover:text-gold">
-        ตารางดาวเสวยอายุและดาวแทรกตลอด 108 ปี
-        <svg
+      <summary className="flex min-h-14 py-2 items-center justify-between gap-4 hover:text-gold">{t("ตารางดาวเสวยอายุและดาวแทรกตลอด 108 ปี", "Table of ruling and sub-period planets over 108 years")}<svg
           viewBox="0 0 16 16"
           aria-hidden="true"
           className="size-4 shrink-0 fill-none stroke-gold transition-transform group-open:rotate-180"
@@ -156,22 +141,22 @@ function PeriodTable({ chart }: { chart: NatalChart }) {
         {lifePeriods(chart.day.planet).map((main) => (
           <table key={main.planet} className="w-full text-left text-[0.9375rem] tabular-nums">
             <caption className="pb-2 text-left font-medium text-gold">
-              {PLANETS[main.planet].name}เสวย อายุ {main.startAge}–{main.endAge} ปี (พ.ศ. {year(main.startAge)}–
+              {n.planet(main.planet)}{t("เสวย อายุ ", " rules, ages ")}{main.startAge}–{main.endAge}{t(" ปี (พ.ศ. ", " (")}{year(main.startAge)}–
               {year(main.endAge)})
             </caption>
             <thead className="text-mist">
               <tr className="border-b border-line">
-                <th className="py-1.5 font-normal">ดาวแทรก</th>
-                <th className="py-1.5 font-normal">เริ่มอายุ</th>
-                <th className="py-1.5 font-normal">คู่ดาว</th>
+                <th className="py-1.5 pr-3 font-normal">{t("ดาวแทรก", "Sub-period")}</th>
+                <th className="py-1.5 pr-3 font-normal">{t("เริ่มอายุ", "Starts at age")}</th>
+                <th className="py-1.5 pr-3 font-normal">{t("คู่ดาว", "Pairing")}</th>
               </tr>
             </thead>
             <tbody>
               {main.subs.map((s) => (
                 <tr key={s.planet} className="border-b border-line">
-                  <td className="py-1.5">{PLANETS[s.planet].name}</td>
-                  <td className="py-1.5">{formatAge(s.startAge)}</td>
-                  <td className="py-1.5 text-mist">{RELATION_NAMES[s.relation]}</td>
+                  <td className="py-1.5 pr-3">{n.planet(s.planet)}</td>
+                  <td className="py-1.5 pr-3">{formatAge(s.startAge, lang)}</td>
+                  <td className="py-1.5 text-mist">{n.relation(s.relation)}</td>
                 </tr>
               ))}
             </tbody>

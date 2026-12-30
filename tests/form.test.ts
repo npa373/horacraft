@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isValidTimeZone } from "@/lib/astrology";
 import {
-  EMPTY_FORM,
+  emptyForm,
   formFromRecord,
   parseFormDate,
   switchEra,
@@ -15,7 +15,7 @@ import { wrapThai } from "@/lib/share/card";
 const today = { year: 2026, month: 12, day: 30 };
 
 const form = (over: Partial<BirthFormValues> = {}): BirthFormValues => ({
-  ...EMPTY_FORM,
+  ...emptyForm(),
   firstName: "ณัฐวุฒิ",
   day: "15",
   month: "5",

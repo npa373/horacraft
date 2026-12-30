@@ -310,7 +310,7 @@ export const WESTERN_ELEMENT: Record<ElementId, WesternElementText> = {
   },
 };
 
-export const WESTERN_HEALTH_NOTE =
+export const WESTERN_HEALTH_NOTE: string =
   "ส่วนของร่างกายที่กล่าวถึงเป็นการอ่านตามความเชื่อทางโหราศาสตร์ ไม่ใช่คำวินิจฉัยทางการแพทย์ หากมีอาการที่กังวลควรปรึกษาแพทย์";
 
 /** เหตุการณ์วัฏจักรดาวสำคัญ ใช้อายุโดยประมาณจากคาบโคจรเฉลี่ย */

@@ -1,4 +1,5 @@
-import { PLANETS, mod, type PlanetId } from "@/lib/astrology/constants";
+import { mod, type PlanetId } from "@/lib/astrology/constants";
+import type { Names } from "@/lib/i18n/names";
 
 /**
  * เรขาคณิตของผังราศีจักรแบบไทย ใช้ร่วมกันทั้ง SVG บนหน้าเว็บและ canvas ของการ์ด
@@ -53,6 +54,13 @@ export function sectorPath(sign: number, inner: number, outer: number): string {
   return `M${a.x} ${a.y}A${outer} ${outer} 0 0 0 ${b.x} ${b.y}L${c.x} ${c.y}A${inner} ${inner} 0 0 1 ${d.x} ${d.y}Z`;
 }
 
+/** ตัวย่ออังกฤษสองตัวอักษรกว้างกว่าเลขไทย จึงวางแถวละสองตัว */
+function wideRowsFor(count: number): { radius: number; items: number }[] {
+  const perRow = count <= 8 ? 2 : 3;
+  const radii = [[112], [127, 97], [134, 110, 86], [139, 118, 97, 76]][Math.ceil(count / perRow) - 1] ?? [];
+  return radii.map((radius, row) => ({ radius, items: Math.min(perRow, count - row * perRow) }));
+}
+
 /** จำนวนเครื่องหมายต่อแถว จากวงนอกเข้าใน */
 function rowsFor(count: number): { radius: number; items: number }[] {
   if (count <= 3) return [{ radius: 112, items: count }];
@@ -74,20 +82,22 @@ function rowsFor(count: number): { radius: number; items: number }[] {
 export function placeMarks(
   planets: readonly WheelPlanet[],
   lagna: { sign: number; degree: number } | null,
+  names: Pick<Names, "mark" | "lagnaMark">,
 ): WheelMark[] {
   const marks: WheelMark[] = [];
   for (let sign = 0; sign < 12; sign++) {
     const items = planets
       .filter((p) => p.sign === sign)
-      .map((p) => ({ key: `p${p.planet}`, label: PLANETS[p.planet].numeral, degree: p.degree, isLagna: false }));
+      .map((p) => ({ key: `p${p.planet}`, label: names.mark(p.planet), degree: p.degree, isLagna: false }));
     if (lagna?.sign === sign) {
-      items.push({ key: "lagna", label: "ล", degree: lagna.degree, isLagna: true });
+      items.push({ key: "lagna", label: names.lagnaMark, degree: lagna.degree, isLagna: true });
     }
     items.sort((a, b) => a.degree - b.degree);
 
+    const wide = items.some((item) => item.label.length > 1);
     let index = 0;
-    for (const row of rowsFor(items.length)) {
-      const step = (23 / row.radius) * (180 / Math.PI);
+    for (const row of wide ? wideRowsFor(items.length) : rowsFor(items.length)) {
+      const step = ((wide ? 27 : 23) / row.radius) * (180 / Math.PI);
       for (let i = 0; i < row.items; i++) {
         const { key, label, isLagna } = items[index++];
         const angle = signAngle(sign) + (i - (row.items - 1) / 2) * step;

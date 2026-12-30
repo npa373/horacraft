@@ -2,7 +2,7 @@ import { ruleBasedProvider } from "./rule-based";
 import type { ReadingProvider } from "./types";
 
 export * from "./types";
-export { TREND_LABEL } from "./timeline";
+export { trendLabel } from "./timeline";
 
 /**
  * แหล่งคำทำนายที่ใช้งานอยู่ หากจะใช้ AI API ให้เขียน ReadingProvider ตัวใหม่

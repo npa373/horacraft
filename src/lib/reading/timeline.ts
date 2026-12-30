@@ -1,9 +1,7 @@
 import {
   CYCLE_YEARS,
-  PLANETS,
   ageOn,
   dateAtAge,
-  gregorianToBuddhistYear,
   lifePeriods,
   periodAt,
   planetIn,
@@ -12,17 +10,10 @@ import {
   type NatalChart,
   type ThaksaPlanet,
 } from "@/lib/astrology";
-import { formatMonthYear } from "@/lib/format";
-import {
-  BAND_TEXT,
-  BHUMI_PERIOD,
-  HOUSE_FOCUS,
-  PERIOD_TEXT,
-  RELATION_TEXT,
-  SUB_PLANET_TEXT,
-  type Stage,
-  type Trend,
-} from "./corpus/timeline";
+import { formatMonthYear, yearIn } from "@/lib/format";
+import type { Lang } from "@/lib/i18n";
+import { kitOf, type Kit } from "./kit";
+import type { Stage, Trend } from "./corpus/timeline";
 import type {
   BandPeriod,
   CurrentPeriod,
@@ -32,19 +23,18 @@ import type {
   TimelineReading,
 } from "./types";
 
-export const TREND_LABEL: Record<Trend, string> = {
-  rise: "จังหวะขาขึ้น",
-  steady: "จังหวะทรงตัว",
-  guard: "จังหวะตั้งรับ",
-};
+export function trendLabel(trend: Trend, lang?: Lang): string {
+  const k = kitOf(lang);
+  return { rise: k.t("จังหวะขาขึ้น", "Rising phase"), steady: k.t("จังหวะทรงตัว", "Steady phase"), guard: k.t("จังหวะตั้งรับ", "Guarded phase") }[trend];
+}
 
-const BANDS: readonly { label: string; stage: string; from: number; to: number; age: Stage }[] = [
-  { label: "0–20 ปี", stage: "วัยวางราก", from: 0, to: 21, age: "youth" },
-  { label: "21–30 ปี", stage: "วัยเริ่มต้นชีวิต", from: 21, to: 31, age: "adult" },
-  { label: "31–40 ปี", stage: "วัยสร้างตัว", from: 31, to: 41, age: "adult" },
-  { label: "41–50 ปี", stage: "วัยเก็บเกี่ยว", from: 41, to: 51, age: "adult" },
-  { label: "51–60 ปี", stage: "วัยบารมี", from: 51, to: 61, age: "adult" },
-  { label: "61 ปีขึ้นไป", stage: "วัยบั้นปลาย", from: 61, to: 90, age: "elder" },
+const bandsOf = (k: Kit): { label: string; stage: string; from: number; to: number; age: Stage }[] => [
+  { label: k.t("0–20 ปี", "Ages 0–20"), stage: k.t("วัยวางราก", "Laying roots"), from: 0, to: 21, age: "youth" },
+  { label: k.t("21–30 ปี", "Ages 21–30"), stage: k.t("วัยเริ่มต้นชีวิต", "Starting out"), from: 21, to: 31, age: "adult" },
+  { label: k.t("31–40 ปี", "Ages 31–40"), stage: k.t("วัยสร้างตัว", "Building up"), from: 31, to: 41, age: "adult" },
+  { label: k.t("41–50 ปี", "Ages 41–50"), stage: k.t("วัยเก็บเกี่ยว", "Harvest"), from: 41, to: 51, age: "adult" },
+  { label: k.t("51–60 ปี", "Ages 51–60"), stage: k.t("วัยบารมี", "Authority"), from: 51, to: 61, age: "adult" },
+  { label: k.t("61 ปีขึ้นไป", "Age 61 and over"), stage: k.t("วัยบั้นปลาย", "Later life"), from: 61, to: 90, age: "elder" },
 ];
 
 export const trendOf = (score: number): Trend =>
@@ -69,8 +59,8 @@ function averageScore(points: RhythmPoint[], from: number, to: number): number {
   return Math.round(sum / (to - from));
 }
 
-const houseFocus = (chart: NatalChart, planet: LifePeriod["planet"], trend: Trend) => {
-  const focus = HOUSE_FOCUS[planetIn(chart, planet).house];
+const houseFocus = (k: Kit, chart: NatalChart, planet: LifePeriod["planet"], trend: Trend) => {
+  const focus = k.c.HOUSE_FOCUS[planetIn(chart, planet).house];
   return { topic: focus.topic, text: trend === "guard" ? focus.guard : focus.rise };
 };
 
@@ -100,7 +90,9 @@ function leadPlanets(
   return { primary, isNew, sub: pool.length ? longest(pool, from, to).planet : null };
 }
 
-export function buildTimeline({ chart, today }: ReadingContext): TimelineReading {
+export function buildTimeline({ chart, today, lang }: ReadingContext): TimelineReading {
+  const k = kitOf(lang);
+  const BANDS = bandsOf(k);
   const birth = chart.input.date;
   const age = Math.max(0, ageOn(birth, today));
   const periods = lifePeriods(chart.day.planet);
@@ -108,7 +100,7 @@ export function buildTimeline({ chart, today }: ReadingContext): TimelineReading
   const lastAge = age > 88 ? CYCLE_YEARS : 90;
   const yearAt = (a: number) => {
     const d = dateAtAge(birth, a);
-    return gregorianToBuddhistYear(d.year, d.month);
+    return yearIn(k.lang, d);
   };
 
   const houseOf = (planet: ThaksaPlanet) => planetIn(chart, planet).house;
@@ -124,8 +116,8 @@ export function buildTimeline({ chart, today }: ReadingContext): TimelineReading
     told.houses.add(houseOf(lead));
     const status =
       age >= to ? "past" : age >= band.from ? "current" : "future";
-    const focus = houseFocus(chart, lead, trend);
-    const text = BAND_TEXT[i][trend];
+    const focus = houseFocus(k, chart, lead, trend);
+    const text = k.c.BAND_TEXT[i][trend];
     const isLast = i === BANDS.length - 1;
 
     return {
@@ -133,7 +125,7 @@ export function buildTimeline({ chart, today }: ReadingContext): TimelineReading
       stage: band.stage,
       startAge: band.from,
       endAge: to,
-      years: isLast ? `พ.ศ. ${yearAt(band.from)} เป็นต้นไป` : `พ.ศ. ${yearAt(band.from)}–${yearAt(band.to)}`,
+      years: isLast ? k.t(`พ.ศ. ${yearAt(band.from)} เป็นต้นไป`, `From ${yearAt(band.from)}`) : k.t(`พ.ศ. ${yearAt(band.from)}–${yearAt(band.to)}`, `${yearAt(band.from)}–${yearAt(band.to)}`),
       score,
       trend,
       topic: focus.topic,
@@ -150,19 +142,19 @@ export function buildTimeline({ chart, today }: ReadingContext): TimelineReading
           age: p.startAge,
           year: yearAt(p.startAge),
           planet: p.planet,
-          title: PERIOD_TEXT[p.planet].title,
+          title: k.c.PERIOD_TEXT[p.planet].title,
         })),
       paragraphs: [
         text.open,
         isNew
-          ? `${PERIOD_TEXT[primary.planet].nature} ${PERIOD_TEXT[primary.planet].byStage[band.age]}`
-          : `ดาว${PLANETS[primary.planet].name}ยังเสวยอายุต่อเนื่องจากช่วงก่อน แต่ดาวที่เข้ามาแทรกเปลี่ยนไป น้ำหนักของเรื่องในชีวิตจึงเปลี่ยนตาม`,
-        sub === null ? focus.text : `${SUB_PLANET_TEXT[sub]} ${focus.text}`,
+          ? `${k.c.PERIOD_TEXT[primary.planet].nature} ${k.c.PERIOD_TEXT[primary.planet].byStage[band.age]}`
+          : k.t(`ดาว${k.n.planet(primary.planet)}ยังเสวยอายุต่อเนื่องจากช่วงก่อน แต่ดาวที่เข้ามาแทรกเปลี่ยนไป น้ำหนักของเรื่องในชีวิตจึงเปลี่ยนตาม`, `${k.n.planet(primary.planet)} still rules from the previous stage, but the sub-period planets change, so the weight of life shifts with them.`),
+        sub === null ? focus.text : `${k.c.SUB_PLANET_TEXT[sub]} ${focus.text}`,
       ],
       closing:
         status === "past"
-          ? { label: "มองย้อนกลับไป", text: text.reflect || text.advice }
-          : { label: "แนวทาง", text: text.advice },
+          ? { label: k.t("มองย้อนกลับไป", "Looking back"), text: text.reflect || text.advice }
+          : { label: k.t("แนวทาง", "Guidance"), text: text.advice },
       status,
     };
   });
@@ -171,12 +163,12 @@ export function buildTimeline({ chart, today }: ReadingContext): TimelineReading
   const cycle = Math.floor(age / CYCLE_YEARS) * CYCLE_YEARS;
   const score = points.find((p) => p.planet === main.planet && p.sub === sub.planet)!.score;
   const trend = trendOf(score);
-  const focus = houseFocus(chart, main.planet, trend);
+  const focus = houseFocus(k, chart, main.planet, trend);
   const stage = BANDS.find((b) => age < b.to)?.age ?? "elder";
   const current: CurrentPeriod = {
     age: Math.floor(age),
     planet: main.planet,
-    title: PERIOD_TEXT[main.planet].title,
+    title: k.c.PERIOD_TEXT[main.planet].title,
     startAge: main.startAge + cycle,
     endAge: main.endAge + cycle,
     sub: sub.planet,
@@ -187,16 +179,16 @@ export function buildTimeline({ chart, today }: ReadingContext): TimelineReading
     score,
     trend,
     paragraphs: [
-      `${PERIOD_TEXT[main.planet].nature} ${PERIOD_TEXT[main.planet].byStage[stage]}`,
-      BHUMI_PERIOD[main.bhumi],
-      `${SUB_PLANET_TEXT[sub.planet]} ${RELATION_TEXT[sub.relation]}`,
+      `${k.c.PERIOD_TEXT[main.planet].nature} ${k.c.PERIOD_TEXT[main.planet].byStage[stage]}`,
+      k.c.BHUMI_PERIOD[main.bhumi],
+      `${k.c.SUB_PLANET_TEXT[sub.planet]} ${k.c.RELATION_TEXT[sub.relation]}`,
       focus.text,
     ],
   };
 
   const best = bands.reduce((a, b) => (b.score > a.score ? b : a));
   return {
-    summary: `ช่วงอายุที่ดวงส่งแรงที่สุดคือ ${best.label} เด่นเรื่อง${best.topic} ส่วนตอนนี้อายุ ${current.age} ปี เป็น${current.title} อยู่ใน${TREND_LABEL[trend]}จนถึง${formatMonthYear(current.subEnds)}`,
+    summary: k.t(`ช่วงอายุที่ดวงส่งแรงที่สุดคือ ${best.label} เด่นเรื่อง${best.topic} ส่วนตอนนี้อายุ ${current.age} ปี เป็น${current.title} อยู่ใน${trendLabel(trend, lang)}จนถึง${formatMonthYear(current.subEnds, k.lang)}`, `Your strongest stage is ${best.label.toLowerCase()}, with a focus on ${best.topic}. You are ${current.age} now, in ${current.title.replace(/^A/, "a")}, and in a ${trendLabel(trend, lang).toLowerCase()} until ${formatMonthYear(current.subEnds, k.lang)}.`),
     bands,
     rhythm: points.filter((p) => p.startAge < lastAge),
     current,

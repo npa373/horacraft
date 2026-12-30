@@ -298,12 +298,17 @@ export const CHILD_GROUP: Record<GodGroup, string> = {
 };
 
 /** ช่วงวัยตามเสาทั้งสี่ */
-export const PILLAR_STAGES = [
+export const PILLAR_STAGES: readonly {
+  key: "year" | "month" | "day" | "hour";
+  label: string;
+  from: number;
+  to: number;
+}[] = [
   { key: "year", label: "วัยเสาปี: รากฐาน", from: 0, to: 16 },
   { key: "month", label: "วัยเสาเดือน: สร้างตัว", from: 16, to: 32 },
   { key: "day", label: "วัยเสาวัน: ตัวตนและคู่ชีวิต", from: 32, to: 48 },
   { key: "hour", label: "วัยเสายาม: ผลผลิตของชีวิต", from: 48, to: 120 },
-] as const;
+];
 
 export const STAGE_GROUP: Record<GodGroup, string> = {
   companion: "ช่วงนี้เพื่อน พี่น้อง และคนรุ่นเดียวกันมีผลกับทิศทางชีวิตมาก เป็นวัยของการยืนด้วยตัวเองและเลือกคนที่จะเดินไปด้วย",

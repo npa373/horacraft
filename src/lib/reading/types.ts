@@ -6,6 +6,7 @@ import type {
   PlanetRelation,
   ThaksaPlanet,
 } from "@/lib/astrology";
+import type { Lang } from "@/lib/i18n";
 import type { Trend } from "./corpus/timeline";
 import type { TransitReading } from "./transits";
 
@@ -52,7 +53,7 @@ export interface LifeBand {
   stage: string;
   startAge: number;
   endAge: number;
-  /** ช่วงปี พ.ศ. */
+  /** ช่วงปี พ.ศ. (ไทย) หรือ ค.ศ. (อังกฤษ) */
   years: string;
   score: number;
   trend: Trend;
@@ -197,6 +198,8 @@ export interface ReadingContext {
   chart: NatalChart;
   /** วันที่ของผู้อ่าน ใช้หาอายุปัจจุบัน */
   today: CalendarDate;
+  /** ภาษาของคำทำนาย ค่าเริ่มต้นคือไทย */
+  lang?: Lang;
 }
 
 /**

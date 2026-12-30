@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { NatalChart } from "@/lib/astrology";
 import type { Reading, SystemMode } from "@/lib/reading";
 import { summaryText } from "@/lib/share/summary";
+import { useLang } from "../Lang";
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -26,6 +27,7 @@ async function copyText(text: string): Promise<boolean> {
 const FILE_NAME = "horacraft-card.png";
 
 export function ShareActions({ chart, reading, mode }: { chart: NatalChart; reading: Reading; mode: SystemMode }) {
+  const { lang, t } = useLang();
   const [copyState, setCopyState] = useState<"idle" | "done" | "failed">("idle");
   const [cardState, setCardState] = useState<"idle" | "working" | "failed">("idle");
   const [card, setCard] = useState<{ url: string; file: File } | null>(null);
@@ -44,7 +46,7 @@ export function ShareActions({ chart, reading, mode }: { chart: NatalChart; read
   }, [copyState]);
 
   const copy = async () => {
-    const ok = await copyText(summaryText(chart, reading, window.location.origin, mode));
+    const ok = await copyText(summaryText(chart, reading, window.location.origin + (lang === "en" ? "/en" : ""), mode, lang));
     setCopyState(ok ? "done" : "failed");
   };
 
@@ -52,7 +54,7 @@ export function ShareActions({ chart, reading, mode }: { chart: NatalChart; read
     setCardState("working");
     try {
       const { renderCard } = await import("@/lib/share/card");
-      const blob = await renderCard(chart, reading, window.location.host, mode);
+      const blob = await renderCard(chart, reading, window.location.host + (lang === "en" ? "/en" : ""), mode, lang);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -72,43 +74,37 @@ export function ShareActions({ chart, reading, mode }: { chart: NatalChart; read
     <div>
       <div className="flex flex-col gap-3 xs:flex-row xs:flex-wrap">
         <button type="button" className="btn btn-gold" onClick={download} disabled={cardState === "working"}>
-          {cardState === "working" ? "กำลังสร้างการ์ด" : "ดาวน์โหลดการ์ดสรุปดวง (PNG)"}
+          {cardState === "working" ? t("กำลังสร้างการ์ด", "Creating card") : t("ดาวน์โหลดการ์ดสรุปดวง (PNG)", "Download summary card (PNG)")}
         </button>
         <button type="button" className="btn btn-line" onClick={copy}>
-          {copyState === "done" ? "คัดลอกแล้ว" : "คัดลอกสรุปคำทำนาย"}
+          {copyState === "done" ? t("คัดลอกแล้ว", "Copied") : t("คัดลอกสรุปคำทำนาย", "Copy summary")}
         </button>
       </div>
       <p aria-live="polite" className="text-[0.9375rem] text-alert empty:hidden">
-        {copyState === "failed" && "เบราว์เซอร์นี้ไม่อนุญาตให้คัดลอก ลองเปิดหน้านี้ใน Chrome หรือ Safari"}
-        {cardState === "failed" && "สร้างการ์ดไม่สำเร็จ ลองอีกครั้ง หรือเปิดหน้านี้ใน Chrome หรือ Safari"}
+        {copyState === "failed" && t("เบราว์เซอร์นี้ไม่อนุญาตให้คัดลอก ลองเปิดหน้านี้ใน Chrome หรือ Safari", "This browser does not allow copying. Try opening this page in Chrome or Safari.")}
+        {cardState === "failed" && t("สร้างการ์ดไม่สำเร็จ ลองอีกครั้ง หรือเปิดหน้านี้ใน Chrome หรือ Safari", "The card could not be created. Try again, or open this page in Chrome or Safari.")}
       </p>
 
       <dialog
         ref={dialogRef}
-        aria-label="การ์ดสรุปดวง"
+        aria-label={t("การ์ดสรุปดวง", "Summary card")}
         className="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-md border border-line bg-surface p-5 text-ivory backdrop:bg-black/70"
         onClose={() => setCard(null)}
       >
         {card && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- ภาพสร้างจาก canvas ในเครื่องผู้ใช้ */}
-            <img src={card.url} alt="การ์ดสรุปดวงของคุณ" width={1080} height={1920} className="mx-auto h-auto max-h-[60dvh] w-auto rounded" />
-            <p className="mt-4 text-center text-[0.9375rem] leading-relaxed text-mist">
-              หากรูปไม่ดาวน์โหลดอัตโนมัติ แตะค้างที่รูปเพื่อบันทึก
-            </p>
+            <img src={card.url} alt={t("การ์ดสรุปดวงของคุณ", "Your chart summary card")} width={1080} height={1920} className="mx-auto h-auto max-h-[60dvh] w-auto rounded" />
+            <p className="mt-4 text-center text-[0.9375rem] leading-relaxed text-mist">{t("หากรูปไม่ดาวน์โหลดอัตโนมัติ แตะค้างที่รูปเพื่อบันทึก", "If the image does not download by itself, press and hold it to save.")}</p>
             <div className="mt-4 grid gap-3">
               {canShare && (
                 <button
                   type="button"
                   className="btn btn-gold"
                   onClick={() => navigator.share({ files: [card.file] }).catch(() => undefined)}
-                >
-                  แชร์ไปยังแอปอื่น
-                </button>
+                >{t("แชร์ไปยังแอปอื่น", "Share to another app")}</button>
               )}
-              <button type="button" className="btn btn-line" onClick={() => dialogRef.current?.close()}>
-                ปิด
-              </button>
+              <button type="button" className="btn btn-line" onClick={() => dialogRef.current?.close()}>{t("ปิด", "Close")}</button>
             </div>
           </>
         )}

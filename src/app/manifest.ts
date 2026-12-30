@@ -3,9 +3,9 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${SITE_NAME} ${SITE_TAGLINE}`,
+    name: `${SITE_NAME} ${SITE_TAGLINE.th}`,
     short_name: SITE_NAME,
-    description: SITE_DESCRIPTION,
+    description: SITE_DESCRIPTION.th,
     lang: "th",
     start_url: "/",
     display: "standalone",

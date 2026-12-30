@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { PLANETS } from "@/lib/astrology/constants";
 import { formatAge } from "@/lib/format";
 import type { RhythmPoint } from "@/lib/reading";
+import { useLang } from "../Lang";
 
 const MIN = 0;
 const MAX = 100;
@@ -29,6 +29,7 @@ function smoothPath(points: { x: number; y: number }[]): string {
 }
 
 export function RhythmChart({ points, age }: { points: readonly RhythmPoint[]; age: number }) {
+  const { lang, t, n: names } = useLang();
   const end = points[points.length - 1].endAge > 95 ? 108 : 90;
   const nowIndex = Math.max(0, points.findIndex((p) => age >= p.startAge && age < p.endAge));
   const [picked, setPicked] = useState<number | null>(null);
@@ -67,17 +68,16 @@ export function RhythmChart({ points, age }: { points: readonly RhythmPoint[]; a
 
   return (
     <figure>
-      <figcaption className="text-xl font-medium font-serif">เส้นจังหวะชีวิต</figcaption>
+      <figcaption className="text-xl font-medium font-serif">{t("เส้นจังหวะชีวิต", "Life rhythm")}</figcaption>
       <p className="mt-1 min-h-14 text-[0.9375rem] leading-relaxed text-mist" aria-live="polite">
-        <span className="font-medium text-ivory">ระดับ {point.score}</span>{" "}
-        {isNow ? "ปัจจุบัน " : ""}อายุ {formatAge(point.startAge)} ถึง {formatAge(point.endAge)} ·{" "}
-        {PLANETS[point.planet].name}เสวย {PLANETS[point.sub].name}แทรก
-      </p>
+        <span className="font-medium text-ivory">{t("ระดับ ", "Level ")}{point.score}</span>{" "}
+        {isNow ? t("ปัจจุบัน ", "Now, ") : ""}{t("อายุ ", "age ")}{formatAge(point.startAge, lang)}{t(" ถึง ", " to ")}{formatAge(point.endAge, lang)} ·{" "}
+        {names.planet(point.planet)}{t("เสวย ", " ruling, ")}{names.planet(point.sub)}{t("แทรก", " sub-period")}</p>
 
       <div className="mt-3 pl-7">
         <div
           role="application"
-          aria-label="กราฟจังหวะชีวิตตามอายุ ใช้ลูกศรซ้ายขวาเพื่อดูทีละช่วง"
+          aria-label={t("กราฟจังหวะชีวิตตามอายุ ใช้ลูกศรซ้ายขวาเพื่อดูทีละช่วง", "Life rhythm chart by age. Use the left and right arrow keys to move between periods.")}
           tabIndex={0}
           className="relative h-48 touch-pan-y md:h-56"
           onPointerMove={pick}
@@ -128,12 +128,9 @@ export function RhythmChart({ points, age }: { points: readonly RhythmPoint[]; a
             </span>
           ))}
         </div>
-        <p className="text-center text-sm text-mist">อายุ (ปี)</p>
+        <p className="text-center text-sm text-mist">{t("อายุ (ปี)", "Age (years)")}</p>
       </div>
-      <p className="mt-4 text-[0.9375rem] leading-relaxed text-mist">
-        เส้นประที่ระดับ 50 คือค่าเฉลี่ยตลอดชีวิตของดวงคุณเอง ตัวเลขมาจากการถ่วงน้ำหนักของ HoraCraft
-        จากมาตรฐานดาว ภพ ภูมิทักษา และคู่ดาว จึงใช้ดูว่าช่วงไหนแรงหรือเบากว่าปกติของคุณ ไม่ใช้เทียบกับดวงคนอื่น
-      </p>
+      <p className="mt-4 text-[0.9375rem] leading-relaxed text-mist">{t("เส้นประที่ระดับ 50 คือค่าเฉลี่ยตลอดชีวิตของดวงคุณเอง ตัวเลขมาจากการถ่วงน้ำหนักของ HoraCraft จากมาตรฐานดาว ภพ ภูมิทักษา และคู่ดาว จึงใช้ดูว่าช่วงไหนแรงหรือเบากว่าปกติของคุณ ไม่ใช้เทียบกับดวงคนอื่น", "The dashed line at 50 is the lifetime average of your own chart. The numbers are HoraCraft's weighting of planetary dignity, houses, Thaksa positions and planet pairs, so use them to see which periods are stronger or lighter than usual for you, not to compare with other people.")}</p>
     </figure>
   );
 }

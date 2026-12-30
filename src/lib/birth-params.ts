@@ -1,6 +1,7 @@
 import type { BirthSex } from "./astrology/bazi";
 import type { BirthInput } from "./astrology/chart";
 import { isValidDate, isValidTimeZone, type CalendarDate, type ClockTime } from "./astrology/time";
+import { translator, type Lang } from "./i18n";
 import { findCity, placeLabel } from "./places";
 
 /**
@@ -83,11 +84,11 @@ export function decodeBirth(hash: string): BirthRecord | null {
   return { firstName, lastName, date, time, cityId, custom, ...(sex && { sex }) };
 }
 
-export function toBirthInput(r: BirthRecord): BirthInput {
+export function toBirthInput(r: BirthRecord, lang: Lang = "th"): BirthInput {
   const city = r.cityId ? findCity(r.cityId) : undefined;
   const label = city
-    ? placeLabel(city)
-    : `พิกัด ${r.custom!.lat}, ${r.custom!.lng}`;
+    ? placeLabel(city, lang)
+    : `${translator(lang)("พิกัด", "Coordinates")} ${r.custom!.lat}, ${r.custom!.lng}`;
   const { lat, lng, timezone } = r.custom ?? city!;
   return {
     firstName: r.firstName,

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ELEMENTS, HOUSES, SIGNS, STEMS, computeChart, stemNature, type NatalChart } from "@/lib/astrology";
+import { STEMS, computeChart, type NatalChart } from "@/lib/astrology";
 import { decodeBirth, toBirthInput } from "@/lib/birth-params";
-import { parseDayKey, useHash, useTodayKey } from "@/lib/hooks";
+import { parseDayKey, saveMode, savedMode, useHash, useTodayKey } from "@/lib/hooks";
 import { readingProvider, type Reading, type SystemMode, type ThemeReading } from "@/lib/reading";
 import { modeTitle, pillarsLine, westernSunTitle } from "@/lib/share/summary";
 import { LogoMark } from "../Logo";
@@ -19,36 +19,37 @@ import { ShareActions } from "./ShareActions";
 import { Timeline } from "./Timeline";
 import { Transits } from "./Transits";
 import { WesternTimeline } from "./WesternTimeline";
+import { useLang } from "../Lang";
+import { homePath, type Translate } from "@/lib/i18n";
+import type { Names } from "@/lib/i18n/names";
 
-const NAV: readonly NavItem[] = [
-  { id: "overview", label: "พื้นดวง" },
-  { id: "finance", label: "การเงิน" },
-  { id: "love", label: "ความรัก" },
-  { id: "health", label: "สุขภาพ" },
-  { id: "family", label: "ครอบครัว" },
-  { id: "timeline", label: "แผนที่ชีวิต" },
+const navItems = (t: Translate, mode: SystemMode): NavItem[] => [
+  { id: "overview", label: t("พื้นดวง", "Overview") },
+  // ดาวจรมีเฉพาะโหมดไทย
+  ...(mode === "thai" ? [{ id: "transits", label: t("ดาวจรตอนนี้", "Planets now") }] : []),
+  { id: "finance", label: t("การเงิน", "Money") },
+  { id: "love", label: t("ความรัก", "Love") },
+  { id: "health", label: t("สุขภาพ", "Health") },
+  { id: "family", label: t("ครอบครัว", "Family") },
+  { id: "timeline", label: t("แผนที่ชีวิต", "Life map") },
 ];
 
-/** ดาวจรมีเฉพาะโหมดไทย วางถัดจากพื้นดวง */
-const THAI_NAV: readonly NavItem[] = [NAV[0], { id: "transits", label: "ดาวจรตอนนี้" }, ...NAV.slice(1)];
-
 function Message({ title, text, action }: { title: string; text: string; action?: boolean }) {
+  const { lang, t } = useLang();
   return (
     <main className="shell grid flex-1 place-content-center justify-items-center gap-4 py-24 text-center">
       <LogoMark className="size-16" />
       <h1 className="text-2xl">{title}</h1>
       <p className="max-w-md text-mist">{text}</p>
       {action && (
-        <Link href="/" className="btn btn-gold mt-2">
-          กรอกข้อมูลเกิด
-        </Link>
+        <Link href={homePath(lang)} className="btn btn-gold mt-2">{t("กรอกข้อมูลเกิด", "Enter birth details")}</Link>
       )}
     </main>
   );
 }
 
-const houseSubtitle = (chart: NatalChart, ...houses: number[]) =>
-  houses.map((h) => `${HOUSES[h].name} ราศี${SIGNS[chart.houses[h].sign].name}`).join(" · ");
+const houseSubtitle = (t: Translate, n: Names, chart: NatalChart, ...houses: number[]) =>
+  houses.map((h) => t(`${n.house(h)} ราศี${n.sign(chart.houses[h].sign)}`, `${n.house(h)} in ${n.sign(chart.houses[h].sign)}`)).join(" · ");
 
 function Theme({ theme }: { theme: ThemeReading }) {
   return (
@@ -68,39 +69,46 @@ export function ReadingView() {
   const todayKey = useTodayKey();
   const [result, setResult] = useState<{ chart: NatalChart; reading: Reading } | null>(null);
   const [failedChart, setFailedChart] = useState<NatalChart | null>(null);
-  const [mode, setMode] = useState<SystemMode>("thai");
+  const { lang, t, n } = useLang();
+  const [mode, setMode] = useState<SystemMode>(savedMode);
+  const nav = useMemo(() => navItems(t, mode), [t, mode]);
+
+  const changeMode = (next: SystemMode) => {
+    setMode(next);
+    saveMode(next);
+  };
 
   const chart = useMemo(() => {
     const record = hash ? decodeBirth(hash) : null;
-    return record ? computeChart(toBirthInput(record)) : null;
-  }, [hash]);
+    return record ? computeChart(toBirthInput(record, lang)) : null;
+  }, [hash, lang]);
 
   useEffect(() => {
     if (!chart || !todayKey) return;
     let alive = true;
-    readingProvider.generate({ chart, today: parseDayKey(todayKey) }).then(
+    readingProvider.generate({ chart, today: parseDayKey(todayKey), lang }).then(
       (reading) => alive && setResult({ chart, reading }),
       () => alive && setFailedChart(chart),
     );
     return () => {
       alive = false;
     };
-  }, [chart, todayKey]);
+  }, [chart, todayKey, lang]);
 
   if (hash !== null && !chart) {
     return (
       <Message
-        title="ยังไม่มีข้อมูลเกิดให้อ่าน"
-        text="ลิงก์นี้ไม่มีข้อมูลเกิดหรือข้อมูลไม่ครบ กรอกใหม่ได้ในไม่ถึงหนึ่งนาที"
+        title={t("ยังไม่มีข้อมูลเกิดให้อ่าน", "No birth details to read yet")}
+        text={t("ลิงก์นี้ไม่มีข้อมูลเกิดหรือข้อมูลไม่ครบ กรอกใหม่ได้ในไม่ถึงหนึ่งนาที", "This link has no birth details, or they are incomplete. You can enter them again in under a minute.")}
         action
       />
     );
   }
   if (chart && failedChart === chart) {
-    return <Message title="อ่านดวงไม่สำเร็จ" text="เกิดข้อผิดพลาดระหว่างสร้างคำทำนาย ลองกรอกข้อมูลอีกครั้ง" action />;
+    return <Message title={t("อ่านดวงไม่สำเร็จ", "The reading could not be made")} text={t("เกิดข้อผิดพลาดระหว่างสร้างคำทำนาย ลองกรอกข้อมูลอีกครั้ง", "Something went wrong while creating the reading. Please enter the details again.")} action />;
   }
   if (!chart || result?.chart !== chart) {
-    return <Message title="กำลังผูกดวง" text="คำนวณตำแหน่งดาวจากวัน เวลา และสถานที่เกิดของคุณ" />;
+    return <Message title={t("กำลังผูกดวง", "Casting your chart")} text={t("คำนวณตำแหน่งดาวจากวัน เวลา และสถานที่เกิดของคุณ", "Working out planet positions from your date, time and place of birth.")} />;
   }
 
   const { reading } = result;
@@ -108,29 +116,29 @@ export function ReadingView() {
   // โหมดไทยอ่านจากภพของแต่ละเรื่อง อีกสองระบบอ่านจากตำแหน่งหลักเดียวกันทุกเรื่อง
   const subtitle = (...houses: number[]) => {
     if (mode === "western") {
-      return `ดวงอาทิตย์${westernSunTitle(chart.western.sun.sign)} · ธาตุ${ELEMENTS[chart.western.element].name}`;
+      return t(`ดวงอาทิตย์${westernSunTitle(chart.western.sun.sign, lang)} · ธาตุ${n.element(chart.western.element)}`, `${westernSunTitle(chart.western.sun.sign, lang)} · ${n.element(chart.western.element)}`);
     }
     if (mode === "chinese") {
-      return `ดิถี${stemNature(chart.bazi.dayMaster)} (${STEMS[chart.bazi.dayMaster].han})`;
+      return t(`ดิถี${n.stemNature(chart.bazi.dayMaster)} (${STEMS[chart.bazi.dayMaster].han})`, `${n.stemNature(chart.bazi.dayMaster)} Day Master (${STEMS[chart.bazi.dayMaster].han})`);
     }
-    return houseSubtitle(chart, ...houses);
+    return houseSubtitle(t, n, chart, ...houses);
   };
   const timelineSubtitle = {
-    thai: "อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา",
-    western: "อ่านจากช่วงวัยและวัฏจักรดาวสำคัญ",
-    chinese: "อ่านจากวัยจร ปีจร และเสาทั้งสี่",
+    thai: t("อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา", "Read from the ruling and sub-period planets of the Maha Thaksa system"),
+    western: t("อ่านจากช่วงวัยและวัฏจักรดาวสำคัญ", "Read from life stages and major planetary cycles"),
+    chinese: t("อ่านจากวัยจร ปีจร และเสาทั้งสี่", "Read from luck pillars, annual pillars and the four pillars"),
   }[mode];
 
   return (
     <main>
-      <SystemCompare chart={chart} mode={mode} onModeChange={setMode} />
-      <Overview key={hash} chart={chart} reading={reading} editHref={`/${hash}`} mode={mode} />
-      <SectionNav items={mode === "thai" ? THAI_NAV : NAV} />
+      <SystemCompare chart={chart} mode={mode} onModeChange={changeMode} />
+      <Overview key={hash} chart={chart} reading={reading} editHref={`${homePath(lang)}${hash}`} mode={mode} />
+      <SectionNav items={nav} />
 
       <Section
         id="overview"
-        title="ภาพรวมและพื้นดวงชะตา"
-        subtitle={mode === "chinese" ? pillarsLine(chart) : modeTitle(chart, mode)}
+        title={t("ภาพรวมและพื้นดวงชะตา", "Overview and birth chart")}
+        subtitle={mode === "chinese" ? pillarsLine(chart, lang) : modeTitle(chart, mode, lang)}
       >
         <BlockList blocks={themes.overview.blocks} />
         {mode === "thai" && (
@@ -142,35 +150,35 @@ export function ReadingView() {
         )}
       </Section>
       {mode === "thai" && (
-        <Section id="transits" title="ดาวจรตอนนี้" subtitle="ดาวบนฟ้าวันนี้กำลังเดินผ่านภพไหนของคุณ">
+        <Section id="transits" title={t("ดาวจรตอนนี้", "Planets right now")} subtitle={t("ดาวบนฟ้าวันนี้กำลังเดินผ่านภพไหนของคุณ", "Which of your houses today's planets are passing through")}>
           <Transits transits={reading.transits} />
         </Section>
       )}
-      <Section id="finance" title="การเงิน" subtitle={subtitle(1, 10)}>
+      <Section id="finance" title={t("การเงิน", "Money")} subtitle={subtitle(1, 10)}>
         <Theme theme={themes.finance} />
       </Section>
-      <Section id="love" title="ความรักและคู่ครอง" subtitle={subtitle(6)}>
+      <Section id="love" title={t("ความรักและคู่ครอง", "Love and partnership")} subtitle={subtitle(6)}>
         <Theme theme={themes.love} />
       </Section>
-      <Section id="health" title="สุขภาพ" subtitle={subtitle(5, 7)}>
+      <Section id="health" title={t("สุขภาพ", "Health")} subtitle={subtitle(5, 7)}>
         <Theme theme={themes.health} />
       </Section>
-      <Section id="family" title="ครอบครัว" subtitle={subtitle(3)}>
+      <Section id="family" title={t("ครอบครัว", "Family")} subtitle={subtitle(3)}>
         <Theme theme={themes.family} />
       </Section>
-      <Section id="timeline" title="แผนที่ชีวิตตามช่วงอายุ" subtitle={timelineSubtitle}>
+      <Section id="timeline" title={t("แผนที่ชีวิตตามช่วงอายุ", "Life map by age")} subtitle={timelineSubtitle}>
         {mode === "thai" && <Timeline key={hash} chart={chart} timeline={reading.timeline} />}
         {mode === "western" && <WesternTimeline timeline={reading.western.timeline} />}
         {mode === "chinese" && (
-          <ChineseTimeline timeline={reading.chinese.timeline} editHref={`/${hash}`} />
+          <ChineseTimeline timeline={reading.chinese.timeline} editHref={`${homePath(lang)}${hash}`} />
         )}
       </Section>
 
       <div className="border-t border-line bg-surface">
         <div className="shell grid gap-6 py-14 md:grid-cols-[1fr_auto] md:items-center">
           <div>
-            <h2 className="text-2xl">เก็บคำทำนายไว้ หรือส่งให้คนที่คุณอยากให้อ่าน</h2>
-            <p className="mt-1 text-mist">การ์ดภาพขนาดพอดีสำหรับ IG Story และ LINE</p>
+            <h2 className="text-2xl">{t("เก็บคำทำนายไว้ หรือส่งให้คนที่คุณอยากให้อ่าน", "Keep your reading, or send it to someone you would like to read it")}</h2>
+            <p className="mt-1 text-mist">{t("การ์ดภาพขนาดพอดีสำหรับ IG Story และ LINE", "An image card sized for IG Stories and LINE")}</p>
           </div>
           <ShareActions chart={chart} reading={reading} mode={mode} />
         </div>

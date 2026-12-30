@@ -1,13 +1,6 @@
-import { ELEMENTS, WESTERN_SIGNS, ageOn, type NatalChart } from "@/lib/astrology";
-import {
-  WESTERN_CYCLES,
-  WESTERN_ELEMENT,
-  WESTERN_HEALTH_NOTE,
-  WESTERN_MOON,
-  WESTERN_RISING,
-  WESTERN_STAGES,
-  WESTERN_SUN,
-} from "./corpus/western";
+import { WESTERN_SIGNS, ageOn, type ElementId, type NatalChart } from "@/lib/astrology";
+import type { Corpus } from "./corpus";
+import { kitOf, type Kit } from "./kit";
 import type {
   OverviewReading,
   ReadingBlock,
@@ -19,46 +12,47 @@ import type {
   WesternTimelineReading,
 } from "./types";
 
-const signName = (sign: number) => `${WESTERN_SIGNS[sign].gloss} (${WESTERN_SIGNS[sign].name})`;
+const signName = (k: Kit, sign: number) =>
+  k.lang === "en" ? k.n.westernSign(sign) : `${WESTERN_SIGNS[sign].gloss} (${WESTERN_SIGNS[sign].name})`;
 
-const elementBasis = (chart: NatalChart) =>
-  (Object.keys(chart.western.elementBalance) as (keyof typeof ELEMENTS)[])
-    .map((e) => `ธาตุ${ELEMENTS[e].name} ${chart.western.elementBalance[e]}`)
+const elementBasis = (k: Kit, chart: NatalChart) =>
+  (Object.keys(chart.western.elementBalance) as ElementId[])
+    .map((e) => k.t(`ธาตุ${k.n.element(e)} ${chart.western.elementBalance[e]}`, `${k.n.element(e)} ${chart.western.elementBalance[e]}`))
     .join(" · ");
 
-function readOverview(chart: NatalChart): OverviewReading {
+function readOverview(k: Kit, chart: NatalChart): OverviewReading {
   const { western } = chart;
-  const sun = WESTERN_SUN[western.sun.sign];
-  const element = WESTERN_ELEMENT[western.element];
-  const name = signName(western.sun.sign);
+  const sun = k.c.WESTERN_SUN[western.sun.sign];
+  const element = k.c.WESTERN_ELEMENT[western.element];
+  const name = signName(k, western.sun.sign);
   const blocks: ReadingBlock[] = [
     {
-      heading: `ตัวตนแบบราศี${name}`,
-      basis: `ดวงอาทิตย์ราศี${name} ${Math.floor(western.sun.degree)}°`,
+      heading: k.t(`ตัวตนแบบราศี${name}`, `You as ${/^[AEIOU]/.test(name) ? "an" : "a"} ${name} Sun`),
+      basis: k.t(`ดวงอาทิตย์ราศี${name} ${Math.floor(western.sun.degree)}°`, `Sun in ${name} ${Math.floor(western.sun.degree)}°`),
       paragraphs: [sun.essence],
     },
-    { heading: "เส้นทางการเติบโต", paragraphs: [sun.growth] },
+    { heading: k.t("เส้นทางการเติบโต", "Your path of growth"), paragraphs: [sun.growth] },
     {
-      heading: "โลกภายใน (ราศีจันทร์)",
-      basis: `จันทร์ราศี${signName(western.moon.sign)}`,
-      paragraphs: [WESTERN_MOON[western.moon.sign]],
+      heading: k.t("โลกภายใน (ราศีจันทร์)", "Your inner world (Moon sign)"),
+      basis: k.t(`จันทร์ราศี${signName(k, western.moon.sign)}`, `Moon in ${signName(k, western.moon.sign)}`),
+      paragraphs: [k.c.WESTERN_MOON[western.moon.sign]],
     },
     western.rising
       ? {
-          heading: "ภาพแรกที่คนเห็น (ราศีลัคนา)",
-          basis: `ลัคนาราศี${signName(western.rising.sign)} ${Math.floor(western.rising.degree)}°`,
-          paragraphs: [WESTERN_RISING[western.rising.sign]],
+          heading: k.t("ภาพแรกที่คนเห็น (ราศีลัคนา)", "The first impression you give (Rising sign)"),
+          basis: k.t(`ลัคนาราศี${signName(k, western.rising.sign)} ${Math.floor(western.rising.degree)}°`, `${signName(k, western.rising.sign)} Rising ${Math.floor(western.rising.degree)}°`),
+          paragraphs: [k.c.WESTERN_RISING[western.rising.sign]],
         }
       : {
-          heading: "ภาพแรกที่คนเห็น (ราศีลัคนา)",
-          basis: "ยังไม่ทราบเวลาเกิด",
+          heading: k.t("ภาพแรกที่คนเห็น (ราศีลัคนา)", "The first impression you give (Rising sign)"),
+          basis: k.t("ยังไม่ทราบเวลาเกิด", "Birth time unknown"),
           paragraphs: [
-            "ลัคนาต้องใช้เวลาเกิดที่แน่นอนจึงคำนวณได้ เมื่อทราบเวลาแล้วกลับมากรอกใหม่ จะได้ภาพแรกที่คนเห็นคุณ",
+            k.t("ลัคนาต้องใช้เวลาเกิดที่แน่นอนจึงคำนวณได้ เมื่อทราบเวลาแล้วกลับมากรอกใหม่ จะได้ภาพแรกที่คนเห็นคุณ", "The Rising sign can only be worked out from an exact birth time. Once you know it, come back and enter it to see the first impression people have of you."),
           ],
         },
     {
-      heading: `ธาตุประจำดวง: ธาตุ${ELEMENTS[western.element].name}`,
-      basis: elementBasis(chart),
+      heading: k.t(`ธาตุประจำดวง: ธาตุ${k.n.element(western.element)}`, `Main element: ${k.n.element(western.element)}`),
+      basis: elementBasis(k, chart),
       paragraphs: [element.nature, element.balance],
     },
   ];
@@ -74,21 +68,21 @@ function readOverview(chart: NatalChart): OverviewReading {
 }
 
 function theme(
-  chart: NatalChart,
-  pick: (s: (typeof WESTERN_SUN)[number]) => string,
-  pickElement: (e: (typeof WESTERN_ELEMENT)[keyof typeof WESTERN_ELEMENT]) => string,
+  k: Kit, chart: NatalChart,
+  pick: (s: Corpus["WESTERN_SUN"][number]) => string,
+  pickElement: (e: Corpus["WESTERN_ELEMENT"][ElementId]) => string,
   heading: string,
   extra: ReadingBlock[] = [],
   note?: string,
 ): ThemeReading {
-  const sun = WESTERN_SUN[chart.western.sun.sign];
-  const element = WESTERN_ELEMENT[chart.western.element];
+  const sun = k.c.WESTERN_SUN[chart.western.sun.sign];
+  const element = k.c.WESTERN_ELEMENT[chart.western.element];
   return {
     summary: `${pick(sun)} ${pickElement(element)}`,
     blocks: [
       {
         heading,
-        basis: `ราศีอาทิตย์${signName(chart.western.sun.sign)} · ธาตุ${ELEMENTS[chart.western.element].name}`,
+        basis: k.t(`ราศีอาทิตย์${signName(k, chart.western.sun.sign)} · ธาตุ${k.n.element(chart.western.element)}`, `Sun in ${signName(k, chart.western.sun.sign)} · ${k.n.element(chart.western.element)}`),
         paragraphs: [pick(sun), pickElement(element)],
       },
       ...extra,
@@ -97,13 +91,13 @@ function theme(
   };
 }
 
-function readTimeline({ chart, today }: ReadingContext): WesternTimelineReading {
+function readTimeline(k: Kit, { chart, today }: ReadingContext): WesternTimelineReading {
   const birth = chart.input.date;
   const age = Math.floor(Math.max(0, ageOn(birth, today)));
   const status = (start: number, end: number): WesternEvent["status"] =>
     age >= end ? "past" : age >= start ? "current" : "future";
 
-  const stages: WesternStage[] = WESTERN_STAGES.map((s) => ({
+  const stages: WesternStage[] = k.c.WESTERN_STAGES.map((s) => ({
     label: s.label,
     startAge: s.from,
     endAge: s.to,
@@ -116,10 +110,10 @@ function readTimeline({ chart, today }: ReadingContext): WesternTimelineReading 
     const at = n * 12;
     events.push({
       kind: "jupiter",
-      title: `${WESTERN_CYCLES.jupiter.title} รอบที่ ${n}`,
+      title: k.t(`${k.c.WESTERN_CYCLES.jupiter.title} รอบที่ ${n}`, `${k.c.WESTERN_CYCLES.jupiter.title} no. ${n}`),
       startAge: at - 1,
       endAge: at + 1,
-      text: WESTERN_CYCLES.jupiter.text,
+      text: k.c.WESTERN_CYCLES.jupiter.text,
       status: status(at - 1, at + 1),
     });
   }
@@ -129,25 +123,25 @@ function readTimeline({ chart, today }: ReadingContext): WesternTimelineReading 
   ] as const) {
     events.push({
       kind: "saturn",
-      title: WESTERN_CYCLES.saturn.title,
+      title: k.c.WESTERN_CYCLES.saturn.title,
       startAge: start,
       endAge: end,
-      text: WESTERN_CYCLES.saturn.text,
+      text: k.c.WESTERN_CYCLES.saturn.text,
       status: status(start, end),
     });
   }
   events.push({
     kind: "uranus",
-    title: WESTERN_CYCLES.uranus.title,
+    title: k.c.WESTERN_CYCLES.uranus.title,
     startAge: 40,
     endAge: 42,
-    text: WESTERN_CYCLES.uranus.text,
+    text: k.c.WESTERN_CYCLES.uranus.text,
     status: status(40, 42),
   });
   events.sort((a, b) => a.startAge - b.startAge);
 
   return {
-    summary: `อ่านจากวัฏจักรดาวสำคัญที่โคจรกลับมาหรือตรงข้ามตำแหน่งเดิมตอนที่คุณเกิด อายุที่ระบุเป็นค่าประมาณจากคาบโคจรเฉลี่ย อาจคลาดได้ราวหนึ่งปี ตอนนี้คุณอายุ ${age} ปี`,
+    summary: k.t(`อ่านจากวัฏจักรดาวสำคัญที่โคจรกลับมาหรือตรงข้ามตำแหน่งเดิมตอนที่คุณเกิด อายุที่ระบุเป็นค่าประมาณจากคาบโคจรเฉลี่ย อาจคลาดได้ราวหนึ่งปี ตอนนี้คุณอายุ ${age} ปี`, `Read from major planetary cycles that return to, or stand opposite, their position at your birth. The ages are estimates from average orbital periods and may be off by about a year. You are ${age} now.`),
     age,
     stages,
     events,
@@ -156,26 +150,27 @@ function readTimeline({ chart, today }: ReadingContext): WesternTimelineReading 
 
 export function readWestern(context: ReadingContext): WesternReading {
   const { chart } = context;
-  const moon = signName(chart.western.moon.sign);
+  const k = kitOf(context.lang);
+  const moon = signName(k, chart.western.moon.sign);
   return {
-    overview: readOverview(chart),
-    finance: theme(chart, (s) => s.finance, (e) => e.finance, "พื้นฐานการเงิน"),
-    love: theme(chart, (s) => s.love, (e) => e.love, "รูปแบบความรัก", [
+    overview: readOverview(k, chart),
+    finance: theme(k, chart, (s) => s.finance, (e) => e.finance, k.t("พื้นฐานการเงิน", "Financial foundation")),
+    love: theme(k, chart, (s) => s.love, (e) => e.love, k.t("รูปแบบความรัก", "Your pattern in love"), [
       {
-        heading: "ความต้องการทางใจ",
-        basis: `ราศีจันทร์${moon}`,
-        paragraphs: [WESTERN_MOON[chart.western.moon.sign]],
+        heading: k.t("ความต้องการทางใจ", "Emotional needs"),
+        basis: k.t(`ราศีจันทร์${moon}`, `Moon in ${moon}`),
+        paragraphs: [k.c.WESTERN_MOON[chart.western.moon.sign]],
       },
     ]),
     health: theme(
-      chart,
+      k, chart,
       (s) => s.health,
       (e) => e.health,
-      "ร่างกายและความเครียด",
+      k.t("ร่างกายและความเครียด", "Body and stress"),
       [],
-      WESTERN_HEALTH_NOTE,
+      k.c.WESTERN_HEALTH_NOTE,
     ),
-    family: theme(chart, (s) => s.family, (e) => e.family, "บ้านและความสัมพันธ์"),
-    timeline: readTimeline(context),
+    family: theme(k, chart, (s) => s.family, (e) => e.family, k.t("บ้านและความสัมพันธ์", "Home and relationships")),
+    timeline: readTimeline(k, context),
   };
 }

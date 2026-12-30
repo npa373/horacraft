@@ -1,10 +1,4 @@
 import {
-  DIGNITY_NAMES,
-  ELEMENTS,
-  HOUSES,
-  LUNAR_MANSIONS,
-  MANSION_GROUPS,
-  PLANETS,
   SIGNS,
   lordOfHouse,
   lunarMansion,
@@ -17,41 +11,11 @@ import {
   type PlanetId,
   type PlanetPosition,
 } from "@/lib/astrology";
-import {
-  HOME_LORD_DIGNITY,
-  HOME_LORD_IN_HOUSE,
-  HOME_SIGN,
-  PLANET_IN_HOME,
-} from "./corpus/family";
-import {
-  INCOME_CHANNELS,
-  PLANET_IN_WEALTH,
-  WEALTH_LORD_DIGNITY,
-  WEALTH_LORD_IN_HOUSE,
-  WEALTH_SIGN,
-} from "./corpus/finance";
-import { DAY_STRESS, HEALTH_ELEMENT, HEALTH_SIGN, PLANET_IN_HEALTH } from "./corpus/health";
-import {
-  PARTNER_LORD_DIGNITY,
-  PARTNER_LORD_IN_HOUSE,
-  PARTNER_SIGN,
-  PLANET_IN_PARTNER,
-  VENUS_ELEMENT,
-} from "./corpus/love";
-import { NAME_BHUMI, NAME_INITIAL } from "./corpus/name";
-import {
-  BIRTH_DAY_TEXT,
-  ELEMENT_TEXT,
-  PLANET_IN_SELF,
-  SELF_LORD_DIGNITY,
-  SELF_LORD_IN_HOUSE,
-} from "./corpus/overview";
-import { LAGNA_TEXT, MOON_TEXT } from "./corpus/signs";
-import { MANSION_GROUP_TEXT, MANSION_TEXT } from "./corpus/transits";
 import { buildTimeline } from "./timeline";
 import { readChinese } from "./chinese";
 import { readTransits } from "./transits";
 import { readWestern } from "./western";
+import { kitOf, type Kit } from "./kit";
 import type {
   NameReading,
   OverviewReading,
@@ -63,36 +27,36 @@ import type {
 } from "./types";
 
 /** ไม่ทราบเวลาเกิดจึงไม่มีลัคนา เรียกจุดอ้างอิงของดวงว่าราศีเกิดแทน */
-const selfName = (chart: NatalChart) => (chart.lagna.source === "ascendant" ? "ลัคนา" : "ราศีเกิด");
+const selfName = (k: Kit, chart: NatalChart) => (chart.lagna.source === "ascendant" ? k.t("ลัคนา", "Ascendant") : k.t("ราศีเกิด", "birth sign"));
 
 const HOUSE = { self: 0, wealth: 1, home: 3, illness: 5, partner: 6, change: 7, gain: 10 } as const;
 
 const compact = (texts: string[]) => texts.filter((t) => t !== "");
 
 /** เช่น "เจ้าเรือนจันทร์ สถิตภพลาภะ ราศีเมษ (อุจจ์)" */
-function describeLord(lord: PlanetPosition): string {
-  const dignity = lord.dignity === "none" ? "" : ` (${DIGNITY_NAMES[lord.dignity]})`;
-  return `เจ้าเรือน${PLANETS[lord.planet].name} สถิตภพ${HOUSES[lord.house].name} ราศี${SIGNS[lord.sign].name}${dignity}`;
+function describeLord(k: Kit, lord: PlanetPosition): string {
+  const dignity = lord.dignity === "none" ? "" : ` (${k.n.dignity(lord.dignity)})`;
+  return k.t(`เจ้าเรือน${k.n.planet(lord.planet)} สถิตภพ${k.n.house(lord.house)} ราศี${k.n.sign(lord.sign)}${dignity}`, `Ruler ${k.n.planet(lord.planet)} in the House of ${k.n.house(lord.house)}, ${k.n.sign(lord.sign)}${dignity}`);
 }
 
-const houseBasis = (chart: NatalChart, house: number) =>
-  `ภพ${HOUSES[house].name}อยู่ราศี${SIGNS[chart.houses[house].sign].name}`;
+const houseBasis = (k: Kit, chart: NatalChart, house: number) =>
+  k.t(`ภพ${k.n.house(house)}อยู่ราศี${k.n.sign(chart.houses[house].sign)}`, `House of ${k.n.house(house)} in ${k.n.sign(chart.houses[house].sign)}`);
 
 /** ย่อหน้าดาวที่สถิตในภพ ถ้าไม่มีดาวให้บอกว่าอ่านจากเจ้าเรือน */
 function occupants(
-  chart: NatalChart,
+  k: Kit, chart: NatalChart,
   houses: number[],
   texts: Record<PlanetId, string>,
   heading: string,
 ): ReadingBlock {
   const found = houses.flatMap((h) => planetsInHouse(chart, h));
-  const names = houses.map((h) => HOUSES[h].name).join("และ");
+  const names = houses.map((h) => k.n.house(h)).join(k.t("และ", " and "));
   if (found.length === 0) {
     return {
       heading,
-      basis: `ไม่มีดาวสถิตในภพ${names}`,
+      basis: k.t(`ไม่มีดาวสถิตในภพ${names}`, `No planets in the House of ${names}`),
       paragraphs: [
-        "ภพที่ไม่มีดาวสถิตเป็นเรื่องปกติ หมายถึงเรื่องนี้ดำเนินไปตามเจ้าเรือนเป็นหลัก ไม่มีแรงหนุนหรือแรงกดจากดาวดวงอื่นมาแทรก คุณจึงกำหนดทิศทางได้เองมาก",
+        k.t("ภพที่ไม่มีดาวสถิตเป็นเรื่องปกติ หมายถึงเรื่องนี้ดำเนินไปตามเจ้าเรือนเป็นหลัก ไม่มีแรงหนุนหรือแรงกดจากดาวดวงอื่นมาแทรก คุณจึงกำหนดทิศทางได้เองมาก", "A house without planets is normal. It means this area follows its ruler, with no extra push or pressure from other planets, so you have a lot of room to set the direction yourself."),
       ],
     };
   }
@@ -102,7 +66,7 @@ function occupants(
       .map((h) => {
         const inside = planetsInHouse(chart, h);
         return inside.length
-          ? `ภพ${HOUSES[h].name}: ${inside.map((p) => PLANETS[p.planet].name).join(" ")}`
+          ? k.t(`ภพ${k.n.house(h)}: ${inside.map((p) => k.n.planet(p.planet)).join(" ")}`, `${k.n.house(h)}: ${inside.map((p) => k.n.planet(p.planet)).join(", ")}`)
           : "";
       })
       .filter(Boolean)
@@ -112,52 +76,52 @@ function occupants(
   };
 }
 
-function readElement(chart: NatalChart): ReadingBlock {
+function readElement(k: Kit, chart: NatalChart): ReadingBlock {
   const counts = chart.elementBalance;
   const ids = Object.keys(counts) as ElementId[];
   const top = ids.reduce((a, b) => (counts[b] > counts[a] ? b : a));
-  const missing = ids.filter((e) => counts[e] === 0).map((e) => ELEMENTS[e].name);
+  const missing = ids.filter((e) => counts[e] === 0).map((e) => k.n.element(e));
   const mix =
     top === chart.element
-      ? `ดาวส่วนใหญ่ในดวงก็อยู่ในธาตุ${ELEMENTS[top].name}เช่นกัน ลักษณะของธาตุนี้จึงแสดงออกชัดเป็นพิเศษ`
-      : `ดาวส่วนใหญ่ในดวงอยู่ในธาตุ${ELEMENTS[top].name} คุณจึงมีลักษณะของธาตุ${ELEMENTS[top].name}เข้ามาผสมอยู่มาก`;
+      ? k.t(`ดาวส่วนใหญ่ในดวงก็อยู่ในธาตุ${k.n.element(top)}เช่นกัน ลักษณะของธาตุนี้จึงแสดงออกชัดเป็นพิเศษ`, `Most of the planets in your chart are also in ${k.n.element(top)}, so the traits of this element show especially clearly.`)
+      : k.t(`ดาวส่วนใหญ่ในดวงอยู่ในธาตุ${k.n.element(top)} คุณจึงมีลักษณะของธาตุ${k.n.element(top)}เข้ามาผสมอยู่มาก`, `Most of the planets in your chart are in ${k.n.element(top)}, so you also carry many ${k.n.element(top)} traits.`);
   const lack = missing.length
-    ? ` ส่วนธาตุ${missing.join("และธาตุ")}ไม่มีดาวสถิต คนรอบตัวที่มีธาตุนี้เด่นมักช่วยเติมมุมที่คุณขาดได้ดี`
-    : " ในดวงมีดาวครบทั้งสี่ธาตุ จึงปรับตัวกับคนและงานได้หลายแบบ";
+    ? k.t(` ส่วนธาตุ${missing.join("และธาตุ")}ไม่มีดาวสถิต คนรอบตัวที่มีธาตุนี้เด่นมักช่วยเติมมุมที่คุณขาดได้ดี`, ` No planet sits in ${missing.join(" or ")}. People who are strong in ${missing.length > 1 ? "these elements" : "this element"} often fill in what you lack.`)
+    : k.t(" ในดวงมีดาวครบทั้งสี่ธาตุ จึงปรับตัวกับคนและงานได้หลายแบบ", " Your chart has planets in all four elements, so you can adapt to many kinds of people and work.");
   return {
-    heading: `ธาตุเจ้าเรือน: ธาตุ${ELEMENTS[chart.element].name}`,
-    basis: `${chart.lagna.source === "ascendant" ? "ลัคนาราศี" : "ราศีเกิด"}${SIGNS[chart.lagna.sign].name}เป็นธาตุ${ELEMENTS[chart.element].name}`,
+    heading: k.t(`ธาตุเจ้าเรือน: ธาตุ${k.n.element(chart.element)}`, `Your element: ${k.n.element(chart.element)}`),
+    basis: k.t(`${chart.lagna.source === "ascendant" ? "ลัคนาราศี" : "ราศีเกิด"}${k.n.sign(chart.lagna.sign)}เป็นธาตุ${k.n.element(chart.element)}`, `${chart.lagna.source === "ascendant" ? "Ascendant in" : "Birth sign"} ${k.n.sign(chart.lagna.sign)}, ${/^[AE]/.test(k.n.element(chart.element)) ? "an" : "a"} ${k.n.element(chart.element)} sign`),
     paragraphs: [
-      ELEMENT_TEXT[chart.element].nature,
+      k.c.ELEMENT_TEXT[chart.element].nature,
       mix + lack,
-      ELEMENT_TEXT[chart.element].balance,
+      k.c.ELEMENT_TEXT[chart.element].balance,
     ],
   };
 }
 
 /** นักษัตรฤกษ์กำเนิดจากตำแหน่งจันทร์ */
-function readMansion(chart: NatalChart): ReadingBlock {
+function readMansion(k: Kit, chart: NatalChart): ReadingBlock {
   const mansion = lunarMansion(planetIn(chart, 2).longitude);
-  const name = (index: number) => LUNAR_MANSIONS[index];
-  const paragraphs = [`${MANSION_TEXT[mansion.index]} ${MANSION_GROUP_TEXT[mansion.group]}`];
-  let pada = ` บาทที่ ${mansion.pada}`;
+  const name = (index: number) => k.n.mansion(index);
+  const paragraphs = [`${k.c.MANSION_TEXT[mansion.index]} ${k.c.MANSION_GROUP_TEXT[mansion.group]}`];
+  let pada = k.t(` บาทที่ ${mansion.pada}`, `, quarter ${mansion.pada}`);
   if (!chart.input.time) {
     // จันทร์เดินราว 13° ต่อวัน จึงดูฤกษ์ตอนต้นวันและปลายวันด้วย
     pada = "";
     const at = (hours: number) => lunarMansion(siderealLongitude(2, chart.instant.utcMs + hours * 3_600_000)).index;
     const others = [...new Set([at(-12), at(12)])].filter((i) => i !== mansion.index).map(name);
     if (others.length) {
-      paragraphs.push(`เพราะยังไม่ทราบเวลาเกิด ฤกษ์ของคุณอาจเป็นฤกษ์${others.join("หรือฤกษ์")}ได้ ที่แสดงไว้คือฤกษ์ตอนเที่ยงวัน`);
+      paragraphs.push(k.t(`เพราะยังไม่ทราบเวลาเกิด ฤกษ์ของคุณอาจเป็นฤกษ์${others.join("หรือฤกษ์")}ได้ ที่แสดงไว้คือฤกษ์ตอนเที่ยงวัน`, `Because your birth time is unknown, your lunar mansion could also be ${others.join(" or ")}. The one shown is for noon.`));
     }
   }
   return {
-    heading: `นักษัตรฤกษ์กำเนิด: ${name(mansion.index)}`,
-    basis: `ฤกษ์ที่ ${mansion.index + 1} จาก 27${pada} · หมวด${MANSION_GROUPS[mansion.group]}`,
+    heading: k.t(`นักษัตรฤกษ์กำเนิด: ${name(mansion.index)}`, `Lunar mansion at birth: ${name(mansion.index)}`),
+    basis: k.t(`ฤกษ์ที่ ${mansion.index + 1} จาก 27${pada} · หมวด${k.n.mansionGroup(mansion.group)}`, `Mansion ${mansion.index + 1} of 27${pada} · ${k.n.mansionGroup(mansion.group)} group`),
     paragraphs,
   };
 }
 
-export function readName(chart: NatalChart): NameReading | null {
+export function readName(k: Kit, chart: NatalChart): NameReading | null {
   const { name } = chart;
   if (name.total === 0) return null;
 
@@ -167,12 +131,12 @@ export function readName(chart: NatalChart): NameReading | null {
   if (badCount === 0) {
     kalakini = {
       level: "none",
-      text: "ชื่อและนามสกุลของคุณไม่มีอักษรกาลกิณีเลย ถือว่าเป็นมงคลตามหลักทักษา ใช้ได้อย่างสบายใจ",
+      text: k.t("ชื่อและนามสกุลของคุณไม่มีอักษรกาลกิณีเลย ถือว่าเป็นมงคลตามหลักทักษา ใช้ได้อย่างสบายใจ", "Your name has no Misfortune (Kalakini) letters at all. Under the Thaksa tradition this is auspicious, so you can use it with an easy mind."),
     };
   } else if (vowelsAreKalakini) {
     kalakini = {
       level: "vowel",
-      text: "ผู้เกิดวันจันทร์มีสระเป็นกาลกิณี ซึ่งชื่อเกือบทุกชื่อย่อมมีสระอยู่ ตำราจึงมักให้น้ำหนักกับพยัญชนะและความหมายของชื่อมากกว่า ไม่ต้องกังวลกับข้อนี้จนเกินไป",
+      text: k.t("ผู้เกิดวันจันทร์มีสระเป็นกาลกิณี ซึ่งชื่อเกือบทุกชื่อย่อมมีสระอยู่ ตำราจึงมักให้น้ำหนักกับพยัญชนะและความหมายของชื่อมากกว่า ไม่ต้องกังวลกับข้อนี้จนเกินไป", "For people born on Monday, all vowels count as Misfortune letters, and almost every name has vowels. The tradition therefore gives more weight to consonants and to the meaning of the name, so there is no need to worry much about this."),
     };
   } else {
     const heavy = badCount / name.total > 0.2;
@@ -180,28 +144,28 @@ export function readName(chart: NatalChart): NameReading | null {
     kalakini = {
       level: heavy ? "heavy" : "light",
       text: heavy
-        ? `มีอักษรกาลกิณี ${badCount} ตัว (${letters}) ซึ่งค่อนข้างเด่นในชื่อ ตามคติแล้วหมายถึงบางเรื่องอาจต้องใช้แรงมากกว่าปกติ หากอยากเสริมความสบายใจ อาจใช้ชื่อเล่น ลายเซ็น หรือชื่อในงานที่มีอักษรภูมิเดช ศรี หรือมนตรีควบคู่ไป ไม่จำเป็นต้องเปลี่ยนชื่อ`
-        : `มีอักษรกาลกิณีเพียงเล็กน้อย ${badCount} ตัว (${letters}) เมื่อเทียบกับอักษรมงคลทั้งหมดแล้วมีน้ำหนักน้อย ถือเป็นเครื่องเตือนให้รอบคอบมากกว่าเป็นอุปสรรค`,
+        ? k.t(`มีอักษรกาลกิณี ${badCount} ตัว (${letters}) ซึ่งค่อนข้างเด่นในชื่อ ตามคติแล้วหมายถึงบางเรื่องอาจต้องใช้แรงมากกว่าปกติ หากอยากเสริมความสบายใจ อาจใช้ชื่อเล่น ลายเซ็น หรือชื่อในงานที่มีอักษรภูมิเดช ศรี หรือมนตรีควบคู่ไป ไม่จำเป็นต้องเปลี่ยนชื่อ`, `There ${badCount === 1 ? "is 1 Misfortune letter" : `are ${badCount} Misfortune letters`} (${letters}), which stand out in the name. Tradition reads this as some things taking more effort than usual. If you want extra peace of mind, you can pair it with a nickname, signature or work name that uses letters of Power, Fortune or Patron. You do not need to change your name.`)
+        : k.t(`มีอักษรกาลกิณีเพียงเล็กน้อย ${badCount} ตัว (${letters}) เมื่อเทียบกับอักษรมงคลทั้งหมดแล้วมีน้ำหนักน้อย ถือเป็นเครื่องเตือนให้รอบคอบมากกว่าเป็นอุปสรรค`, `There ${badCount === 1 ? "is only 1 Misfortune letter" : `are only ${badCount} Misfortune letters`} (${letters}). Compared with all the auspicious letters this carries little weight, more a reminder to be careful than an obstacle.`),
     };
   }
 
   return {
-    dominant: name.dominant.slice(0, 2).map((bhumi) => ({ bhumi, text: NAME_BHUMI[bhumi] })),
+    dominant: name.dominant.slice(0, 2).map((bhumi) => ({ bhumi, text: k.c.NAME_BHUMI[bhumi] })),
     initial: name.initial && !(vowelsAreKalakini && name.initial.bhumi === "kalakini")
-      ? `“${name.initial.text}” ${NAME_INITIAL[name.initial.bhumi]}`
+      ? `“${name.initial.text}” ${k.c.NAME_INITIAL[name.initial.bhumi]}`
       : null,
     kalakini,
     scriptNote:
       name.script === "thai" || name.script === "none"
         ? null
-        : "ชื่อภาษาอังกฤษเทียบตามเสียงกับหมวดพยัญชนะไทย ผลจึงเป็นค่าประมาณ หากมีชื่อภาษาไทยจะอ่านได้แม่นกว่า",
+        : k.t("ชื่อภาษาอังกฤษเทียบตามเสียงกับหมวดพยัญชนะไทย ผลจึงเป็นค่าประมาณ หากมีชื่อภาษาไทยจะอ่านได้แม่นกว่า", "Names in Latin letters are matched by sound to the Thai consonant groups, so the result is approximate. A name in Thai script gives a more accurate reading."),
   };
 }
 
-function readOverview(chart: NatalChart): OverviewReading {
+function readOverview(k: Kit, chart: NatalChart): OverviewReading {
   const { lagna } = chart;
-  const text = LAGNA_TEXT[lagna.sign];
-  const sign = SIGNS[lagna.sign].name;
+  const text = k.c.LAGNA_TEXT[lagna.sign];
+  const sign = k.n.sign(lagna.sign);
   const lord = lordOfHouse(chart, HOUSE.self);
   const moon = planetIn(chart, 2);
   // ราศีอาทิตย์แทนลัคนา: อาทิตย์อยู่ภพตนุเสมอ จึงไม่ต้องกล่าวซ้ำ
@@ -218,159 +182,160 @@ function readOverview(chart: NatalChart): OverviewReading {
     summary: `${text.essence}`,
     blocks: [
       {
-        heading: isAscendant ? `ตัวตนแบบลัคนาราศี${sign}` : `ตัวตนแบบราศีเกิด${sign}`,
+        heading: isAscendant ? k.t(`ตัวตนแบบลัคนาราศี${sign}`, `You as ${/^[AEIOU]/.test(sign) ? "an" : "a"} ${sign} Ascendant`) : k.t(`ตัวตนแบบราศีเกิด${sign}`, `You with ${sign} as your birth sign`),
         basis: isAscendant
-          ? `ลัคนาสถิตราศี${sign} ${Math.floor(lagna.degree)}°`
-          : `อาทิตย์สถิตราศี${sign} ${Math.floor(lagna.degree)}°`,
+          ? k.t(`ลัคนาสถิตราศี${sign} ${Math.floor(lagna.degree)}°`, `Ascendant in ${sign} ${Math.floor(lagna.degree)}°`)
+          : k.t(`อาทิตย์สถิตราศี${sign} ${Math.floor(lagna.degree)}°`, `Sun in ${sign} ${Math.floor(lagna.degree)}°`),
         paragraphs: [text.essence],
       },
       {
-        heading: "เส้นทางการเติบโต",
+        heading: k.t("เส้นทางการเติบโต", "Your path of growth"),
         paragraphs: [text.growth],
       },
       {
-        heading: "พลังชีวิตมุ่งไปทางไหน",
-        basis: describeLord(lord),
-        paragraphs: [SELF_LORD_IN_HOUSE[lord.house], SELF_LORD_DIGNITY[lord.dignity]],
+        heading: k.t("พลังชีวิตมุ่งไปทางไหน", "Where your life force is directed"),
+        basis: describeLord(k, lord),
+        paragraphs: [k.c.SELF_LORD_IN_HOUSE[lord.house], k.c.SELF_LORD_DIGNITY[lord.dignity]],
         items: inSelf.length
-          ? inSelf.map((p) => `${PLANETS[p.planet].name}ร่วม${selfName(chart)}: ${PLANET_IN_SELF[p.planet]}`)
+          ? inSelf.map((p) => k.t(`${k.n.planet(p.planet)}ร่วม${selfName(k, chart)}: ${k.c.PLANET_IN_SELF[p.planet]}`, `${k.n.planet(p.planet)} with your ${selfName(k, chart)}: ${k.c.PLANET_IN_SELF[p.planet]}`))
           : undefined,
       },
       {
-        heading: "โลกภายใน",
-        basis: `จันทร์สถิตราศี${SIGNS[moon.sign].name}`,
-        paragraphs: [MOON_TEXT[moon.sign]],
+        heading: k.t("โลกภายใน", "Your inner world"),
+        basis: k.t(`จันทร์สถิตราศี${k.n.sign(moon.sign)}`, `Moon in ${k.n.sign(moon.sign)}`),
+        paragraphs: [k.c.MOON_TEXT[moon.sign]],
       },
-      readMansion(chart),
+      readMansion(k, chart),
       {
-        heading: "นิสัยตามวันเกิด",
-        basis: `เกิด${chart.day.label}ตามการนับวันแบบไทย`,
-        paragraphs: [BIRTH_DAY_TEXT[chart.day.planet]],
+        heading: k.t("นิสัยตามวันเกิด", "Character by day of birth"),
+        basis: k.t(`เกิด${k.n.birthDay(chart.day)}ตามการนับวันแบบไทย`, `Born on ${k.n.birthDay(chart.day)} by the Thai way of counting days`),
+        paragraphs: [k.c.BIRTH_DAY_TEXT[chart.day.planet]],
       },
-      readElement(chart),
+      readElement(k, chart),
     ],
-    name: readName(chart),
+    name: readName(k, chart),
   };
 }
 
-function readFinance(chart: NatalChart): ThemeReading {
-  const text = WEALTH_SIGN[chart.houses[HOUSE.wealth].sign];
+function readFinance(k: Kit, chart: NatalChart): ThemeReading {
+  const text = k.c.WEALTH_SIGN[chart.houses[HOUSE.wealth].sign];
   const lord = lordOfHouse(chart, HOUSE.wealth);
   const gainSign = chart.houses[HOUSE.gain].sign;
   return {
-    summary: `${text.foundation} ${WEALTH_LORD_IN_HOUSE[lord.house]}`,
+    summary: `${text.foundation} ${k.c.WEALTH_LORD_IN_HOUSE[lord.house]}`,
     blocks: [
       {
-        heading: "พื้นฐานการเงิน",
-        basis: houseBasis(chart, HOUSE.wealth),
-        paragraphs: compact([text.foundation, WEALTH_LORD_DIGNITY[lord.dignity]]),
+        heading: k.t("พื้นฐานการเงิน", "Financial foundation"),
+        basis: houseBasis(k, chart, HOUSE.wealth),
+        paragraphs: compact([text.foundation, k.c.WEALTH_LORD_DIGNITY[lord.dignity]]),
       },
-      { heading: "สไตล์การใช้จ่าย", paragraphs: [text.spending] },
+      { heading: k.t("สไตล์การใช้จ่าย", "Spending style"), paragraphs: [text.spending] },
       {
-        heading: "ช่องทางสร้างรายได้",
-        basis: `${describeLord(lord)} · ลาภะราศี${SIGNS[gainSign].name}`,
+        heading: k.t("ช่องทางสร้างรายได้", "Ways to earn"),
+        basis: k.t(`${describeLord(k, lord)} · ลาภะราศี${k.n.sign(gainSign)}`, `${describeLord(k, lord)} · House of Gains in ${k.n.sign(gainSign)}`),
         paragraphs: [
-          WEALTH_LORD_IN_HOUSE[lord.house],
-          "สายงานหรือกิจการที่ภพลาภะในดวงของคุณส่งเสริมเป็นพิเศษ ได้แก่",
+          k.c.WEALTH_LORD_IN_HOUSE[lord.house],
+          k.t("สายงานหรือกิจการที่ภพลาภะในดวงของคุณส่งเสริมเป็นพิเศษ ได้แก่", "Fields and businesses that the House of Gains in your chart particularly supports:"),
         ],
-        items: INCOME_CHANNELS[gainSign],
+        items: k.c.INCOME_CHANNELS[gainSign],
       },
-      occupants(chart, [HOUSE.wealth, HOUSE.gain], PLANET_IN_WEALTH, "ดาวที่มีผลต่อเงิน"),
-      { heading: "จุดรั่วไหล", paragraphs: [text.leak] },
-      { heading: "แนวทางเก็บออม", paragraphs: [], items: text.saving },
+      occupants(k, chart, [HOUSE.wealth, HOUSE.gain], k.c.PLANET_IN_WEALTH, k.t("ดาวที่มีผลต่อเงิน", "Planets that affect your money")),
+      { heading: k.t("จุดรั่วไหล", "Where money leaks"), paragraphs: [text.leak] },
+      { heading: k.t("แนวทางเก็บออม", "How to save"), paragraphs: [], items: text.saving },
     ],
   };
 }
 
-function readLove(chart: NatalChart): ThemeReading {
-  const text = PARTNER_SIGN[chart.houses[HOUSE.partner].sign];
+function readLove(k: Kit, chart: NatalChart): ThemeReading {
+  const text = k.c.PARTNER_SIGN[chart.houses[HOUSE.partner].sign];
   const lord = lordOfHouse(chart, HOUSE.partner);
   const venus = planetIn(chart, 6);
-  const compatible = [4, 8, 2, 10].map((step) => SIGNS[mod(chart.lagna.sign + step, 12)].name);
+  const compatible = [4, 8, 2, 10].map((step) => k.n.sign(mod(chart.lagna.sign + step, 12)));
   return {
-    summary: `${text.pattern} คู่ที่ส่งเสริมกันคือ${text.partner}`,
+    summary: k.t(`${text.pattern} คู่ที่ส่งเสริมกันคือ${text.partner}`, `${text.pattern} A partner who suits you: ${text.partner}.`),
     blocks: [
       {
-        heading: "รูปแบบความรัก",
-        basis: houseBasis(chart, HOUSE.partner),
+        heading: k.t("รูปแบบความรัก", "Your pattern in love"),
+        basis: houseBasis(k, chart, HOUSE.partner),
         paragraphs: [text.pattern],
       },
       {
-        heading: "ภาษารักของคุณ",
-        basis: `ศุกร์สถิตราศี${SIGNS[venus.sign].name} ธาตุ${ELEMENTS[SIGNS[venus.sign].element].name}`,
-        paragraphs: [VENUS_ELEMENT[SIGNS[venus.sign].element]],
+        heading: k.t("ภาษารักของคุณ", "Your love language"),
+        basis: k.t(`ศุกร์สถิตราศี${k.n.sign(venus.sign)} ธาตุ${k.n.element(SIGNS[venus.sign].element)}`, `Venus in ${k.n.sign(venus.sign)}, ${k.n.element(SIGNS[venus.sign].element)}`),
+        paragraphs: [k.c.VENUS_ELEMENT[SIGNS[venus.sign].element]],
       },
       {
-        heading: "คู่ที่ส่งเสริมกัน",
-        basis: describeLord(lord),
+        heading: k.t("คู่ที่ส่งเสริมกัน", "A partner who suits you"),
+        basis: describeLord(k, lord),
         paragraphs: compact([
-          `ดวงของคุณเข้ากันได้ดีกับ${text.partner}`,
-          PARTNER_LORD_IN_HOUSE[lord.house],
-          PARTNER_LORD_DIGNITY[lord.dignity],
-          `${selfName(chart)}ที่มักเข้าใจกันง่ายคือราศี${compatible[0]}และ${compatible[1]} (ตรีโกณ) รองลงมาคือราศี${compatible[2]}และ${compatible[3]} (โยค) ทั้งนี้ความเข้าใจและการดูแลกันมีน้ำหนักกว่าราศีเสมอ`,
+          k.t(`ดวงของคุณเข้ากันได้ดีกับ${text.partner}`, `Your chart goes well with ${text.partner}.`),
+          k.c.PARTNER_LORD_IN_HOUSE[lord.house],
+          k.c.PARTNER_LORD_DIGNITY[lord.dignity],
+          k.t(`${selfName(k, chart)}ที่มักเข้าใจกันง่ายคือราศี${compatible[0]}และ${compatible[1]} (ตรีโกณ) รองลงมาคือราศี${compatible[2]}และ${compatible[3]} (โยค) ทั้งนี้ความเข้าใจและการดูแลกันมีน้ำหนักกว่าราศีเสมอ`, `People whose ${selfName(k, chart)} is ${compatible[0]} or ${compatible[1]} (trine) usually understand you easily, followed by ${compatible[2]} and ${compatible[3]} (sextile). Even so, understanding and caring for each other always count for more than signs.`),
         ]),
       },
-      occupants(chart, [HOUSE.partner], PLANET_IN_PARTNER, "ดาวในเรือนคู่ครอง"),
-      { heading: "ข้อควรระวังในการคบหา", paragraphs: [text.caution] },
+      occupants(k, chart, [HOUSE.partner], k.c.PLANET_IN_PARTNER, k.t("ดาวในเรือนคู่ครอง", "Planets in your partnership house")),
+      { heading: k.t("ข้อควรระวังในการคบหา", "What to watch for in relationships"), paragraphs: [text.caution] },
     ],
   };
 }
 
-function readHealth(chart: NatalChart): ThemeReading {
-  const element = HEALTH_ELEMENT[chart.element];
-  const sign = HEALTH_SIGN[chart.houses[HOUSE.illness].sign];
+function readHealth(k: Kit, chart: NatalChart): ThemeReading {
+  const element = k.c.HEALTH_ELEMENT[chart.element];
+  const sign = k.c.HEALTH_SIGN[chart.houses[HOUSE.illness].sign];
   return {
-    summary: `${element.weak} บริเวณที่ควรใส่ใจคือ${sign.zone}`,
+    summary: k.t(`${element.weak} บริเวณที่ควรใส่ใจคือ${sign.zone}`, `${element.weak} Areas to look after: ${sign.zone}.`),
     blocks: [
       {
-        heading: `จุดอ่อนตามธาตุ${ELEMENTS[chart.element].name}`,
-        basis: `ธาตุเจ้าเรือน${ELEMENTS[chart.element].name} · ${houseBasis(chart, HOUSE.illness)}`,
-        paragraphs: [element.weak, `บริเวณของร่างกายที่ดวงชวนให้ใส่ใจเพิ่มคือ${sign.zone}`],
+        heading: k.t(`จุดอ่อนตามธาตุ${k.n.element(chart.element)}`, `Weak points of the ${k.n.element(chart.element)} element`),
+        basis: k.t(`ธาตุเจ้าเรือน${k.n.element(chart.element)} · ${houseBasis(k, chart, HOUSE.illness)}`, `${k.n.element(chart.element)} element · ${houseBasis(k, chart, HOUSE.illness)}`),
+        paragraphs: [element.weak, k.t(`บริเวณของร่างกายที่ดวงชวนให้ใส่ใจเพิ่มคือ${sign.zone}`, `Your chart also suggests paying extra attention to ${sign.zone}.`)],
       },
-      { heading: "สัญญาณที่ควรสังเกต", paragraphs: [], items: element.signals },
+      { heading: k.t("สัญญาณที่ควรสังเกต", "Signs to notice"), paragraphs: [], items: element.signals },
       {
-        heading: "ความเครียดของคุณมาในรูปแบบไหน",
-        basis: `เกิด${chart.day.label}`,
-        paragraphs: [DAY_STRESS[chart.day.planet], sign.stress],
+        heading: k.t("ความเครียดของคุณมาในรูปแบบไหน", "How stress shows up for you"),
+        basis: k.t(`เกิด${k.n.birthDay(chart.day)}`, `Born on ${k.n.birthDay(chart.day)}`),
+        paragraphs: [k.c.DAY_STRESS[chart.day.planet], sign.stress],
       },
-      occupants(chart, [HOUSE.illness, HOUSE.change], PLANET_IN_HEALTH, "ดาวที่เตือนเรื่องสุขภาพ"),
-      { heading: "แนวทางดูแลตัวเอง", paragraphs: [], items: element.care },
+      occupants(k, chart, [HOUSE.illness, HOUSE.change], k.c.PLANET_IN_HEALTH, k.t("ดาวที่เตือนเรื่องสุขภาพ", "Planets with a word on health")),
+      { heading: k.t("แนวทางดูแลตัวเอง", "How to look after yourself"), paragraphs: [], items: element.care },
     ],
-    note: "เนื้อหาส่วนนี้เป็นมุมมองทางโหราศาสตร์ ไม่ใช่คำวินิจฉัยทางการแพทย์ หากมีอาการผิดปกติหรือไม่สบายใจเรื่องสุขภาพกายและใจ ควรปรึกษาแพทย์หรือผู้เชี่ยวชาญ",
+    note: k.t("เนื้อหาส่วนนี้เป็นมุมมองทางโหราศาสตร์ ไม่ใช่คำวินิจฉัยทางการแพทย์ หากมีอาการผิดปกติหรือไม่สบายใจเรื่องสุขภาพกายและใจ ควรปรึกษาแพทย์หรือผู้เชี่ยวชาญ", "This section is an astrological view, not a medical diagnosis. If you have unusual symptoms or are worried about your physical or mental health, please see a doctor or specialist."),
   };
 }
 
-function readFamily(chart: NatalChart): ThemeReading {
-  const text = HOME_SIGN[chart.houses[HOUSE.home].sign];
+function readFamily(k: Kit, chart: NatalChart): ThemeReading {
+  const text = k.c.HOME_SIGN[chart.houses[HOUSE.home].sign];
   const lord = lordOfHouse(chart, HOUSE.home);
   return {
-    summary: `${text.bond} ${HOME_LORD_IN_HOUSE[lord.house]}`,
+    summary: `${text.bond} ${k.c.HOME_LORD_IN_HOUSE[lord.house]}`,
     blocks: [
       {
-        heading: "ความสัมพันธ์กับคนในบ้าน",
-        basis: houseBasis(chart, HOUSE.home),
+        heading: k.t("ความสัมพันธ์กับคนในบ้าน", "Relationships at home"),
+        basis: houseBasis(k, chart, HOUSE.home),
         paragraphs: [text.bond],
       },
       {
-        heading: "รากฐานความมั่นคง",
-        basis: describeLord(lord),
-        paragraphs: compact([HOME_LORD_IN_HOUSE[lord.house], HOME_LORD_DIGNITY[lord.dignity]]),
+        heading: k.t("รากฐานความมั่นคง", "Foundations of security"),
+        basis: describeLord(k, lord),
+        paragraphs: compact([k.c.HOME_LORD_IN_HOUSE[lord.house], k.c.HOME_LORD_DIGNITY[lord.dignity]]),
       },
-      occupants(chart, [HOUSE.home], PLANET_IN_HOME, "ดาวในเรือนครอบครัว"),
-      { heading: "บ้านและที่อยู่อาศัย", paragraphs: [text.home] },
-      { heading: "สิ่งที่ทำได้ทันที", paragraphs: [], items: text.practice },
+      occupants(k, chart, [HOUSE.home], k.c.PLANET_IN_HOME, k.t("ดาวในเรือนครอบครัว", "Planets in your family house")),
+      { heading: k.t("บ้านและที่อยู่อาศัย", "Home and where you live"), paragraphs: [text.home] },
+      { heading: k.t("สิ่งที่ทำได้ทันที", "What you can do right away"), paragraphs: [], items: text.practice },
     ],
   };
 }
 
 export function buildRuleBasedReading(context: ReadingContext): Reading {
   const { chart } = context;
+  const k = kitOf(context.lang);
   return {
-    overview: readOverview(chart),
-    finance: readFinance(chart),
-    love: readLove(chart),
-    health: readHealth(chart),
-    family: readFamily(chart),
+    overview: readOverview(k, chart),
+    finance: readFinance(k, chart),
+    love: readLove(k, chart),
+    health: readHealth(k, chart),
+    family: readFamily(k, chart),
     timeline: buildTimeline(context),
     transits: readTransits(context),
     western: readWestern(context),

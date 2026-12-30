@@ -1,15 +1,15 @@
 import {
   BRANCHES,
-  ELEMENTS,
   SIGNS,
   STEMS,
   WESTERN_SIGNS,
   pillarHan,
-  stemNature,
   type NatalChart,
 } from "@/lib/astrology";
 import { LOGO } from "@/lib/logo";
-import { TREND_LABEL, type Reading, type SystemMode } from "@/lib/reading";
+import { trendLabel, type Reading, type SystemMode } from "@/lib/reading";
+import { translator, type Lang } from "@/lib/i18n";
+import { namesOf } from "@/lib/i18n/names";
 import { TREND_ICON } from "@/lib/trend-icon";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import { WHEEL, longitudeAngle, placeMarks, polar, sectorPath, signAngle } from "@/lib/wheel";
@@ -26,11 +26,12 @@ const COLOR = {
   line: "#6D778C",
 } as const;
 
-/** ตัดบรรทัดภาษาไทยตามขอบเขตคำ */
+/** ตัดบรรทัดภาษาไทยตามขอบเขตคำ ภาษาอังกฤษตัดที่ช่องไฟ */
 export function wrapThai(
   text: string,
   maxWidth: number,
   measure: (s: string) => number,
+  lang: Lang = "th",
 ): string[] {
   // ถ้าทุกวรรคสั้นพอ ตัดที่ช่องไฟระหว่างวรรค อ่านลื่นกว่าตัดกลางวรรค
   const phrases = text.split(" ");
@@ -39,7 +40,7 @@ export function wrapThai(
   }
 
   const words =
-    typeof Intl.Segmenter === "function"
+    lang === "th" && typeof Intl.Segmenter === "function"
       ? Array.from(new Intl.Segmenter("th", { granularity: "word" }).segment(text), (s) => s.segment)
       : text.split(/(?<= )/);
   const lines: string[] = [];
@@ -92,7 +93,10 @@ function drawWheel(
   chart: NatalChart,
   box: { x: number; y: number; size: number },
   fonts: { sans: string; serif: string },
+  lang: Lang,
 ) {
+  const n = namesOf(lang);
+  const t = translator(lang);
   const { center, outer, signInner, hub, size } = WHEEL;
   const { sign, degree } = chart.lagna;
   ctx.save();
@@ -128,23 +132,23 @@ function drawWheel(
   }
 
   ctx.textAlign = "center";
-  SIGNS.forEach((s, i) => {
+  SIGNS.forEach((_, i) => {
     const pos = polar((outer + signInner) / 2, signAngle(i));
     ctx.font = `${i === sign ? 600 : 400} 13px ${fonts.sans}`;
     ctx.fillStyle = i === sign ? COLOR.gold : COLOR.mist;
-    ctx.fillText(s.short, pos.x, pos.y + 4.5);
+    ctx.fillText(n.signShort(i), pos.x, pos.y + 4.5);
   });
-  for (const m of placeMarks(chart.planets, chart.lagna.source === "ascendant" ? chart.lagna : null)) {
-    ctx.font = `${m.isLagna ? 700 : 500} 21px ${fonts.serif}`;
+  for (const m of placeMarks(chart.planets, chart.lagna.source === "ascendant" ? chart.lagna : null, n)) {
+    ctx.font = `${m.isLagna ? 700 : 500} ${n.markSize}px ${fonts.serif}`;
     ctx.fillStyle = m.isLagna ? COLOR.gold : COLOR.ivory;
     ctx.fillText(m.label, m.x, m.y + 7);
   }
   ctx.font = `500 24px ${fonts.serif}`;
   ctx.fillStyle = COLOR.gold;
-  ctx.fillText(SIGNS[sign].name, center, center + 2);
+  ctx.fillText(n.sign(sign), center, center + 2);
   ctx.font = `400 14px ${fonts.sans}`;
   ctx.fillStyle = COLOR.mist;
-  ctx.fillText(`ธาตุ${ELEMENTS[chart.element].name}`, center, center + 25);
+  ctx.fillText(t(`ธาตุ${n.element(chart.element)}`, `${n.element(chart.element)} element`), center, center + 25);
   ctx.restore();
 }
 
@@ -152,13 +156,15 @@ function drawWheel(
 const HAN_FONT = '"PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
 
 /** โหมดจีน: สี่เสาแปดอักษรแทนผังดวง */
-function drawPillars(ctx: CanvasRenderingContext2D, chart: NatalChart, sans: string) {
+function drawPillars(ctx: CanvasRenderingContext2D, chart: NatalChart, sans: string, lang: Lang) {
+  const n = namesOf(lang);
+  const t = translator(lang);
   const { bazi } = chart;
   const columns = [
-    { label: "ปี", pillar: bazi.year },
-    { label: "เดือน", pillar: bazi.month },
-    { label: "วัน", pillar: bazi.day },
-    { label: "ยาม", pillar: bazi.hour },
+    { label: t("ปี", "Year"), pillar: bazi.year },
+    { label: t("เดือน", "Month"), pillar: bazi.month },
+    { label: t("วัน", "Day"), pillar: bazi.day },
+    { label: t("ยาม", "Hour"), pillar: bazi.hour },
   ];
   const width = 215;
   const left = (CARD.width - width * columns.length) / 2;
@@ -184,9 +190,9 @@ function drawPillars(ctx: CanvasRenderingContext2D, chart: NatalChart, sans: str
     }
     put(label, x, 394, `400 34px ${sans}`, COLOR.mist);
     put(pillar ? STEMS[pillar.stem].han : "–", x, 540, `500 112px ${HAN_FONT}`, i === 2 ? COLOR.gold : COLOR.ivory);
-    put(pillar ? stemNature(pillar.stem) : "ไม่ทราบ", x, 606, `400 32px ${sans}`, COLOR.mist);
+    put(pillar ? n.stemNature(pillar.stem) : t("ไม่ทราบ", "Unknown"), x, 606, `400 32px ${sans}`, COLOR.mist);
     put(pillar ? BRANCHES[pillar.branch].han : "–", x, 800, `500 112px ${HAN_FONT}`, COLOR.ivory);
-    put(pillar ? BRANCHES[pillar.branch].animal : "ไม่ทราบ", x, 866, `400 32px ${sans}`, COLOR.mist);
+    put(pillar ? n.animal(pillar.branch) : t("ไม่ทราบ", "Unknown"), x, 866, `400 32px ${sans}`, COLOR.mist);
   });
 }
 
@@ -195,33 +201,36 @@ export async function renderCard(
   reading: Reading,
   host: string,
   mode: SystemMode,
+  lang: Lang = "th",
 ): Promise<Blob> {
+  const n = namesOf(lang);
+  const t = translator(lang);
   const fonts = {
     sans: readFont("--font-plex-thai", "sans-serif"),
     serif: readFont("--font-noto-serif-thai", "serif"),
   };
   const band = reading.timeline.bands.find((b) => b.status === "current") ?? reading.timeline.bands[5];
   const age = reading.timeline.current.age;
-  const title = modeTitle(chart, mode);
+  const title = modeTitle(chart, mode, lang);
   const { epithet, definition } = (mode === "thai" ? reading : reading[mode]).overview;
   const { western } = chart;
   const westernLine = `Sun ${WESTERN_SIGNS[western.sun.sign].name} · Moon ${WESTERN_SIGNS[western.moon.sign].name} · Rising ${western.rising ? WESTERN_SIGNS[western.rising.sign].name : "–"}`;
   const annual = reading.chinese.timeline.years[0];
-  const annualLine = `ปี พ.ศ. ${annual.year + 543} ${BRANCHES[annual.pillar.branch].animal} (${pillarHan(annual.pillar)})`;
+  const annualLine = t(`ปี พ.ศ. ${annual.year + 543} ${n.animal(annual.pillar.branch)} (${pillarHan(annual.pillar)})`, `${annual.year}, Year of the ${n.animal(annual.pillar.branch)} (${pillarHan(annual.pillar)})`);
   const decade = reading.chinese.timeline.luck?.decades.find((d) => d.status === "current");
   const decadeLine = decade
-    ? `วัยจร ${pillarHan(decade.pillar)} (${Math.floor(decade.startAge)}–${Math.floor(decade.endAge)} ปี) ${decade.title}`
+    ? t(`วัยจร ${pillarHan(decade.pillar)} (${Math.floor(decade.startAge)}–${Math.floor(decade.endAge)} ปี) ${decade.title}`, `Luck pillar ${pillarHan(decade.pillar)} (ages ${Math.floor(decade.startAge)}–${Math.floor(decade.endAge)}): ${decade.title}`)
     : "";
   // บรรทัดใต้ผังบอกผลของอีกระบบ ให้การ์ดใบเดียวเห็นได้มากกว่าหนึ่งระบบ
   const secondLine =
     mode === "thai"
-      ? `ราศีสากล · ${westernLine}`
+      ? t(`ราศีสากล · ${westernLine}`, `Western chart · ${westernLine}`)
       : mode === "western"
-        ? `ผังดวงไทย ${lagnaTitle(chart)}`
-        : `นักษัตรปี${BRANCHES[chart.bazi.year.branch].animal} · ผังดวงไทย ${lagnaTitle(chart)}`;
-  const topic = `${band.trend === "guard" ? "ใส่ใจเรื่อง" : "เด่นเรื่อง"}${band.topic}`;
+        ? t(`ผังดวงไทย ${lagnaTitle(chart, lang)}`, `Thai chart · ${lagnaTitle(chart, lang)}`)
+        : t(`นักษัตรปี${n.animal(chart.bazi.year.branch)} · ผังดวงไทย ${lagnaTitle(chart, lang)}`, `Year of the ${n.animal(chart.bazi.year.branch)} · Thai chart: ${lagnaTitle(chart, lang)}`);
+  const topic = `${band.trend === "guard" ? t("ใส่ใจเรื่อง", "Look after: ") : t("เด่นเรื่อง", "Focus: ")}${band.topic}`;
 
-  const sample = `${title}${epithet}${definition}${topic}${displayName(chart)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}${secondLine}${westernLine}${annualLine}${annual.title}${decadeLine}`;
+  const sample = `${title}${epithet}${definition}${topic}${displayName(chart, lang)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}${secondLine}${westernLine}${annualLine}${annual.title}${decadeLine}`;
   await Promise.all(
     [`500 40px ${fonts.serif}`, `600 40px ${fonts.serif}`, `700 40px ${fonts.serif}`,
      `400 40px ${fonts.sans}`, `500 40px ${fonts.sans}`, `600 40px ${fonts.sans}`]
@@ -247,8 +256,8 @@ export async function renderCard(
   ctx.textAlign = "left";
   ctx.fillText(SITE_NAME, brandX + 106, 217);
 
-  if (mode === "chinese") drawPillars(ctx, chart, fonts.sans);
-  else drawWheel(ctx, chart, { x: middle - 340, y: 282, size: 680 }, fonts);
+  if (mode === "chinese") drawPillars(ctx, chart, fonts.sans, lang);
+  else drawWheel(ctx, chart, { x: middle - 340, y: 282, size: 680 }, fonts, lang);
 
   const text = (value: string, y: number, font: string, color: string) => {
     ctx.font = font;
@@ -258,12 +267,12 @@ export async function renderCard(
   };
 
   text(secondLine, 1010, `500 32px ${fonts.sans}`, COLOR.gold);
-  text(displayName(chart), 1070, `400 40px ${fonts.sans}`, COLOR.mist);
+  text(displayName(chart, lang), 1070, `400 40px ${fonts.sans}`, COLOR.mist);
   text(title, 1168, `600 84px ${fonts.serif}`, COLOR.ivory);
   text(epithet, 1248, `500 48px ${fonts.serif}`, COLOR.gold);
 
   ctx.font = `400 38px ${fonts.sans}`;
-  const lines = wrapThai(definition, 820, (s) => ctx.measureText(s).width);
+  const lines = wrapThai(definition, 820, (s) => ctx.measureText(s).width, lang);
   lines.forEach((l, i) => text(l, 1326 + i * 60, `400 38px ${fonts.sans}`, COLOR.ivory));
 
   const divider = 1326 + lines.length * 60 + 4;
@@ -279,10 +288,10 @@ export async function renderCard(
     text(annual.title, divider + 146, `600 50px ${fonts.serif}`, COLOR.ivory);
     if (decade) text(decadeLine, divider + 212, `400 34px ${fonts.sans}, ${HAN_FONT}`, COLOR.ivory);
   } else {
-    text(`อายุ ${age} ปี อยู่ใน${band.stage} (${band.label})`, divider + 70, `400 34px ${fonts.sans}`, COLOR.mist);
+    text(t(`อายุ ${age} ปี อยู่ใน${band.stage} (${band.label})`, `Age ${age}, ${band.stage} stage (${band.label.replace(/^A/, "a")})`), divider + 70, `400 34px ${fonts.sans}`, COLOR.mist);
 
     ctx.font = `600 50px ${fonts.serif}`;
-    const trend = TREND_LABEL[band.trend];
+    const trend = trendLabel(band.trend, lang);
     const trendWidth = 56 + 18 + ctx.measureText(trend).width;
     const trendX = middle - trendWidth / 2;
     ctx.save();
@@ -301,7 +310,7 @@ export async function renderCard(
     text(topic, divider + 208, `400 38px ${fonts.sans}`, COLOR.ivory);
   }
 
-  text(SITE_TAGLINE, 1796, `400 30px ${fonts.sans}`, COLOR.mist);
+  text(SITE_TAGLINE[lang], 1796, `400 30px ${fonts.sans}`, COLOR.mist);
   text(host, 1842, `500 30px ${fonts.sans}`, COLOR.gold);
 
   return new Promise((resolve, reject) =>

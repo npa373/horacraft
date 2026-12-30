@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { gregorianToBuddhistYear, weekdayOf } from "@/lib/astrology/time";
 import {
-  EMPTY_FORM,
+  emptyForm,
   formFromRecord,
   parseFormDate,
   switchEra,
@@ -14,17 +14,23 @@ import {
   type Era,
 } from "@/lib/birth-form";
 import { MIN_YEAR, NAME_MAX, decodeBirth, encodeBirth } from "@/lib/birth-params";
-import { THAI_MONTHS, WEEKDAYS } from "@/lib/format";
+import { MONTHS, WEEKDAYS } from "@/lib/format";
 import { parseDayKey, useHash, useTodayKey } from "@/lib/hooks";
 import { CITIES, COUNTRIES, citiesOf, findCity } from "@/lib/places";
 import { Combobox } from "./Combobox";
+import { useLang } from "../Lang";
+import { readingPath, type Lang, type Translate } from "@/lib/i18n";
 
-const COUNTRY_OPTIONS = COUNTRIES.map((c) => ({
-  id: c.code,
-  label: c.th,
-  detail: c.en,
-  terms: [c.th, c.en, c.code],
-}));
+/** ตัวเลือกในรายการ ภาษาอังกฤษเรียงตามตัวอักษรโรมัน ไทยใช้ลำดับในไฟล์ข้อมูล */
+function toOptions(lang: Lang, places: readonly { id: string; th: string; en: string; terms: string[] }[]) {
+  const options = places.map(({ id, th, en, terms }) =>
+    lang === "th" ? { id, label: th, detail: en, terms } : { id, label: en, terms },
+  );
+  return lang === "th" ? options : options.sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
+
+const countryOptions = (lang: Lang) =>
+  toOptions(lang, COUNTRIES.map((c) => ({ id: c.code, th: c.th, en: c.en, terms: [c.th, c.en, c.code] })));
 
 const TIME_ZONES = (() => {
   const known = CITIES.map((c) => c.timezone);
@@ -62,10 +68,10 @@ function Group({ legend, hint, children }: { legend: string; hint?: string; chil
   );
 }
 
-const SEXES = [
-  { id: "", label: "ไม่ระบุ" },
-  { id: "male", label: "ชาย" },
-  { id: "female", label: "หญิง" },
+const sexesOf = (t: Translate) => [
+  { id: "", label: t("ไม่ระบุ", "Skip") },
+  { id: "male", label: t("ชาย", "Male") },
+  { id: "female", label: t("หญิง", "Female") },
 ] as const;
 
 const labelClass = "mb-1.5 block text-[0.9375rem] text-mist";
@@ -78,10 +84,12 @@ export function BirthForm() {
 
 function BirthFormFields({ hash }: { hash: string }) {
   const router = useRouter();
+  const { lang, t } = useLang();
+  const countries = useMemo(() => countryOptions(lang), [lang]);
   const todayKey = useTodayKey();
   const [values, setValues] = useState<BirthFormValues>(() => {
     const record = decodeBirth(hash);
-    return record ? formFromRecord(record) : EMPTY_FORM;
+    return record ? formFromRecord(record, lang) : emptyForm(lang);
   });
   const [errors, setErrors] = useState<BirthFormErrors>({});
   const [advancedOpen, setAdvancedOpen] = useState(() => values.lat !== "" || values.timezone !== "");
@@ -94,13 +102,11 @@ function BirthFormFields({ hash }: { hash: string }) {
 
   const cityOptions = useMemo(
     () =>
-      citiesOf(values.country).map((c) => ({
-        id: c.id,
-        label: c.th,
-        detail: c.en,
-        terms: [c.th, c.en, ...(c.alias ?? [])],
-      })),
-    [values.country],
+      toOptions(
+        lang,
+        citiesOf(values.country).map((c) => ({ id: c.id, th: c.th, en: c.en, terms: [c.th, c.en, ...(c.alias ?? [])] })),
+      ),
+    [lang, values.country],
   );
 
   // ปีเริ่มจากปีปัจจุบันลงไปถึงปีขั้นต่ำ เลือกจากรายการแบบเลื่อนได้
@@ -110,7 +116,7 @@ function BirthFormFields({ hash }: { hash: string }) {
     return Array.from({ length: maxCE - MIN_YEAR + 1 }, (_, i) => String(maxCE - i + (be ? 543 : 0)));
   }, [todayKey, values.era]);
 
-  const parsedDate = todayKey ? parseFormDate(values, parseDayKey(todayKey)) : null;
+  const parsedDate = todayKey ? parseFormDate(values, parseDayKey(todayKey), lang) : null;
   const city = findCity(values.cityId);
 
   const chooseCountry = (country: string) => {
@@ -122,7 +128,7 @@ function BirthFormFields({ hash }: { hash: string }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!todayKey) return;
-    const result = validateBirthForm(values, parseDayKey(todayKey));
+    const result = validateBirthForm(values, parseDayKey(todayKey), lang);
     if (!result.ok) {
       setErrors(result.errors);
       if (result.errors.coordinates) setAdvancedOpen(true);
@@ -131,38 +137,34 @@ function BirthFormFields({ hash }: { hash: string }) {
       return;
     }
     setSubmitting(true);
-    router.push(`/reading#${encodeBirth(result.record)}`);
+    router.push(`${readingPath(lang)}#${encodeBirth(result.record)}`);
     setTimeout(() => setSubmitting(false), 1500);
   };
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-8">
-      <Group legend="ชื่อ - นามสกุล (ไม่บังคับ)" hint="ใส่ไว้เพื่อดูผลวิเคราะห์ชื่อตามหลักทักษา กรอกได้ทั้งไทยและอังกฤษ ภาษาไทยจะแม่นกว่า ถ้าเว้นว่างจะดูดวงได้ตามปกติ">
+      <Group legend={t("ชื่อ - นามสกุล (ไม่บังคับ)", "Name (optional)")} hint={t("ใส่ไว้เพื่อดูผลวิเคราะห์ชื่อตามหลักทักษา กรอกได้ทั้งไทยและอังกฤษ ภาษาไทยจะแม่นกว่า ถ้าเว้นว่างจะดูดวงได้ตามปกติ", "Add it to see a name analysis by the Thai Thaksa system. Thai or English both work, and Thai is more accurate. You can leave it blank and still get your reading.")}>
         <div className="grid gap-4 xs:grid-cols-2">
           <div>
-            <label htmlFor="first-name" className={labelClass}>
-              ชื่อ (ไม่บังคับ)
-            </label>
+            <label htmlFor="first-name" className={labelClass}>{t("ชื่อ (ไม่บังคับ)", "First name (optional)")}</label>
             <input
               id="first-name"
               className="field"
               autoComplete="given-name"
               maxLength={NAME_MAX}
-              placeholder="เช่น ณัฐวุฒิ"
+              placeholder={t("เช่น ณัฐวุฒิ", "e.g. Emma")}
               value={values.firstName}
               onChange={(e) => update({ firstName: e.target.value }, "firstName")}
             />
           </div>
           <div>
-            <label htmlFor="last-name" className={labelClass}>
-              นามสกุล (ไม่บังคับ)
-            </label>
+            <label htmlFor="last-name" className={labelClass}>{t("นามสกุล (ไม่บังคับ)", "Last name (optional)")}</label>
             <input
               id="last-name"
               className="field"
               autoComplete="family-name"
               maxLength={NAME_MAX}
-              placeholder="เช่น รุ่งเรือง"
+              placeholder={t("เช่น รุ่งเรือง", "e.g. Carter")}
               value={values.lastName}
               onChange={(e) => update({ lastName: e.target.value })}
             />
@@ -170,9 +172,9 @@ function BirthFormFields({ hash }: { hash: string }) {
         </div>
       </Group>
 
-      <Group legend="วันเดือนปีเกิด">
-        <div className="mb-4 inline-grid grid-cols-2 rounded border border-[#4a5468] p-1" role="radiogroup" aria-label="รูปแบบปี">
-          {(["BE", "CE"] as Era[]).map((era) => (
+      <Group legend={t("วันเดือนปีเกิด", "Date of birth")}>
+        <div className="mb-4 inline-grid grid-cols-2 rounded border border-[#4a5468] p-1" role="radiogroup" aria-label={t("รูปแบบปี", "Year format")}>
+          {((lang === "th" ? ["BE", "CE"] : ["CE", "BE"]) as Era[]).map((era) => (
             <label
               key={era}
               className={`flex min-h-10 cursor-pointer items-center justify-center rounded-sm px-5 has-focus-visible:outline-2 has-focus-visible:outline-gold ${
@@ -189,15 +191,13 @@ function BirthFormFields({ hash }: { hash: string }) {
                   setErrors((x) => ({ ...x, date: undefined }));
                 }}
               />
-              {era === "BE" ? "พ.ศ." : "ค.ศ."}
+              {era === "BE" ? t("พ.ศ.", "BE") : t("ค.ศ.", "CE")}
             </label>
           ))}
         </div>
         <div className="grid grid-cols-[4.25rem_1fr_5.25rem] gap-2 xs:grid-cols-[4.75rem_1fr_6rem] xs:gap-4">
           <div>
-            <label htmlFor="birth-day" className={labelClass}>
-              วันที่
-            </label>
+            <label htmlFor="birth-day" className={labelClass}>{t("วันที่", "Day")}</label>
             <select
               id="birth-day"
               className="field px-2.5"
@@ -215,9 +215,7 @@ function BirthFormFields({ hash }: { hash: string }) {
             </select>
           </div>
           <div>
-            <label htmlFor="birth-month" className={labelClass}>
-              เดือน
-            </label>
+            <label htmlFor="birth-month" className={labelClass}>{t("เดือน", "Month")}</label>
             <select
               id="birth-month"
               className="field px-2.5"
@@ -225,8 +223,8 @@ function BirthFormFields({ hash }: { hash: string }) {
               onChange={(e) => update({ month: e.target.value }, "date")}
               aria-invalid={Boolean(errors.date) || undefined}
             >
-              <option value="">เลือก</option>
-              {THAI_MONTHS.map((m, i) => (
+              <option value="">{t("เลือก", "Select")}</option>
+              {MONTHS[lang].map((m, i) => (
                 <option key={m} value={i + 1}>
                   {m}
                 </option>
@@ -234,8 +232,7 @@ function BirthFormFields({ hash }: { hash: string }) {
             </select>
           </div>
           <div>
-            <label htmlFor="birth-year" className={labelClass}>
-              ปี {values.era === "BE" ? "พ.ศ." : "ค.ศ."}
+            <label htmlFor="birth-year" className={labelClass}>{t("ปี ", "Year ")}{values.era === "BE" ? t("พ.ศ.", "BE") : t("ค.ศ.", "CE")}
             </label>
             <select
               id="birth-year"
@@ -244,7 +241,7 @@ function BirthFormFields({ hash }: { hash: string }) {
               onChange={(e) => update({ year: e.target.value }, "date")}
               aria-invalid={Boolean(errors.date) || undefined}
             >
-              <option value="">ปี</option>
+              <option value="">{t("ปี", "Year")}</option>
               {yearOptions.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -260,14 +257,13 @@ function BirthFormFields({ hash }: { hash: string }) {
             </FieldError>
           ) : (
             parsedDate?.status === "ok" && (
-              <p className="mt-2 text-[0.9375rem] leading-relaxed text-mist">
-                ตรงกับวัน{WEEKDAYS[weekdayOf(parsedDate.date)]}ที่ {parsedDate.date.day}{" "}
-                {THAI_MONTHS[parsedDate.date.month - 1]}{" "}
+              <p className="mt-2 text-[0.9375rem] leading-relaxed text-mist">{t("ตรงกับวัน", "That is a ")}{WEEKDAYS[lang][weekdayOf(parsedDate.date)]}{t("ที่ ", ", ")}{parsedDate.date.day}{" "}
+                {MONTHS[lang][parsedDate.date.month - 1]}{" "}
                 {values.era === "BE"
-                  ? `ค.ศ. ${parsedDate.date.year}`
-                  : `พ.ศ. ${gregorianToBuddhistYear(parsedDate.date.year, parsedDate.date.month)}`}
+                  ? t(`ค.ศ. ${parsedDate.date.year}`, `${parsedDate.date.year}`)
+                  : t(`พ.ศ. ${gregorianToBuddhistYear(parsedDate.date.year, parsedDate.date.month)}`, `${parsedDate.date.year} (Buddhist Era ${gregorianToBuddhistYear(parsedDate.date.year, parsedDate.date.month)})`)}
                 {parsedDate.oldNewYear &&
-                  " (ก่อน พ.ศ. 2484 ไทยขึ้นปีใหม่วันที่ 1 เมษายน เดือนมกราคมถึงมีนาคมจึงอยู่ใน ค.ศ. ถัดไป)"}
+                  t(" (ก่อน พ.ศ. 2484 ไทยขึ้นปีใหม่วันที่ 1 เมษายน เดือนมกราคมถึงมีนาคมจึงอยู่ใน ค.ศ. ถัดไป)", " (Before BE 2484 the Thai New Year was 1 April, so January to March fall in the following CE year.)")}
               </p>
             )
           )}
@@ -275,13 +271,11 @@ function BirthFormFields({ hash }: { hash: string }) {
       </Group>
 
       <Group
-        legend="เวลาเกิด"
-        hint="แบบ 24 ชั่วโมง ใช้เวลาท้องถิ่นของสถานที่เกิดตามสูติบัตร ระบบปรับเขตเวลาให้เอง"
+        legend={t("เวลาเกิด", "Time of birth")}
+        hint={t("แบบ 24 ชั่วโมง ใช้เวลาท้องถิ่นของสถานที่เกิดตามสูติบัตร ระบบปรับเขตเวลาให้เอง", "24-hour clock. Use the local time at the place of birth, as on the birth certificate. Time zones are handled for you.")}
       >
         <div className="flex items-center gap-2.5">
-          <label htmlFor="birth-hour" className="sr-only">
-            ชั่วโมง
-          </label>
+          <label htmlFor="birth-hour" className="sr-only">{t("ชั่วโมง", "Hour")}</label>
           <select
             id="birth-hour"
             className="field w-28 px-2.5 tabular-nums"
@@ -291,7 +285,7 @@ function BirthFormFields({ hash }: { hash: string }) {
             aria-invalid={Boolean(errors.time) || undefined}
             aria-describedby={errors.time ? "birth-time-error" : undefined}
           >
-            <option value="">ชั่วโมง</option>
+            <option value="">{t("ชั่วโมง", "Hour")}</option>
             {HOURS.map((h) => (
               <option key={h} value={h}>
                 {h}
@@ -301,9 +295,7 @@ function BirthFormFields({ hash }: { hash: string }) {
           <span aria-hidden="true" className="text-lg text-mist">
             :
           </span>
-          <label htmlFor="birth-minute" className="sr-only">
-            นาที
-          </label>
+          <label htmlFor="birth-minute" className="sr-only">{t("นาที", "Minute")}</label>
           <select
             id="birth-minute"
             className="field w-28 px-2.5 tabular-nums"
@@ -313,7 +305,7 @@ function BirthFormFields({ hash }: { hash: string }) {
             aria-invalid={Boolean(errors.time) || undefined}
             aria-describedby={errors.time ? "birth-time-error" : undefined}
           >
-            <option value="">นาที</option>
+            <option value="">{t("นาที", "Minute")}</option>
             {MINUTES.map((m) => (
               <option key={m} value={m}>
                 {m}
@@ -327,35 +319,29 @@ function BirthFormFields({ hash }: { hash: string }) {
             className="size-5 accent-gold"
             checked={values.timeUnknown}
             onChange={(e) => update({ timeUnknown: e.target.checked }, "time")}
-          />
-          ไม่ทราบเวลาเกิดที่แน่นอน
-        </label>
+          />{t("ไม่ทราบเวลาเกิดที่แน่นอน", "I don't know the exact time")}</label>
         {values.timeUnknown && (
-          <p className="text-[0.9375rem] leading-relaxed text-mist">
-            ระบบจะอ่านจากราศีเกิด (ราศีที่อาทิตย์สถิต) แทนลัคนา
-          </p>
+          <p className="text-[0.9375rem] leading-relaxed text-mist">{t("ระบบจะอ่านจากราศีเกิด (ราศีที่อาทิตย์สถิต) แทนลัคนา", "The Thai reading will use your birth sign (the sign the Sun was in) instead of the Ascendant.")}</p>
         )}
         <FieldError id="birth-time-error">{errors.time}</FieldError>
       </Group>
 
-      <Group legend="สถานที่เกิด" hint="พิมพ์ค้นหาได้ทั้งไทยและอังกฤษ เช่น โคราช, Tokyo">
+      <Group legend={t("สถานที่เกิด", "Place of birth")} hint={t("พิมพ์ค้นหาได้ทั้งไทยและอังกฤษ เช่น โคราช, Tokyo", "Type to search, e.g. London, Chiang Mai")}>
         <div className="grid gap-4 xs:grid-cols-2">
           <div>
-            <label htmlFor="birth-country" className={labelClass}>
-              ประเทศ
-            </label>
+            <label htmlFor="birth-country" className={labelClass}>{t("ประเทศ", "Country")}</label>
             <Combobox
               id="birth-country"
-              options={COUNTRY_OPTIONS}
+              options={countries}
               value={values.country}
               onChange={chooseCountry}
-              placeholder="ค้นหาประเทศ"
-              emptyText="ไม่พบประเทศนี้ เลือกประเทศใกล้เคียง แล้วกรอกพิกัดเองด้านล่าง"
+              placeholder={t("ค้นหาประเทศ", "Search countries")}
+              emptyText={t("ไม่พบประเทศนี้ เลือกประเทศใกล้เคียง แล้วกรอกพิกัดเองด้านล่าง", "Country not found. Choose a nearby one, then enter coordinates below.")}
             />
           </div>
           <div>
             <label htmlFor="birth-city" className={labelClass}>
-              {values.country === "TH" ? "จังหวัด" : "เมือง"}
+              {values.country === "TH" ? t("จังหวัด", "Province") : t("เมือง", "City")}
             </label>
             <Combobox
               key={values.country}
@@ -363,8 +349,8 @@ function BirthFormFields({ hash }: { hash: string }) {
               options={cityOptions}
               value={values.cityId}
               onChange={(cityId) => update({ cityId }, "place")}
-              placeholder={values.country === "TH" ? "ค้นหาจังหวัด" : "ค้นหาเมือง"}
-              emptyText="ไม่พบชื่อนี้ เลือกเมืองที่ใกล้ที่สุด หรือกรอกพิกัดเองด้านล่าง"
+              placeholder={values.country === "TH" ? t("ค้นหาจังหวัด", "Search provinces") : t("ค้นหาเมือง", "Search cities")}
+              emptyText={t("ไม่พบชื่อนี้ เลือกเมืองที่ใกล้ที่สุด หรือกรอกพิกัดเองด้านล่าง", "Not found. Choose the nearest city, or enter coordinates below.")}
               invalid={Boolean(errors.place)}
               describedBy={errors.place ? "birth-city-error" : undefined}
             />
@@ -387,17 +373,11 @@ function BirthFormFields({ hash }: { hash: string }) {
               strokeLinejoin="round"
             >
               <path d="M5.5 3 10.5 8 5.5 13" />
-            </svg>
-            กรอกพิกัดเอง (ไม่บังคับ)
-          </summary>
-          <p className="mb-3 text-[0.9375rem] leading-relaxed text-mist">
-            สำหรับผู้ที่เกิดนอกเมืองหลักและทราบพิกัด ใช้เลขทศนิยม ทิศใต้และตะวันตกใส่เครื่องหมายลบ
-          </p>
+            </svg>{t("กรอกพิกัดเอง (ไม่บังคับ)", "Enter coordinates (optional)")}</summary>
+          <p className="mb-3 text-[0.9375rem] leading-relaxed text-mist">{t("สำหรับผู้ที่เกิดนอกเมืองหลักและทราบพิกัด ใช้เลขทศนิยม ทิศใต้และตะวันตกใส่เครื่องหมายลบ", "For births outside the main cities, if you know the coordinates. Use decimals, with a minus sign for south and west.")}</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="latitude" className={labelClass}>
-                ละติจูด
-              </label>
+              <label htmlFor="latitude" className={labelClass}>{t("ละติจูด", "Latitude")}</label>
               <input
                 id="latitude"
                 className="field"
@@ -410,9 +390,7 @@ function BirthFormFields({ hash }: { hash: string }) {
               />
             </div>
             <div>
-              <label htmlFor="longitude" className={labelClass}>
-                ลองจิจูด
-              </label>
+              <label htmlFor="longitude" className={labelClass}>{t("ลองจิจูด", "Longitude")}</label>
               <input
                 id="longitude"
                 className="field"
@@ -424,16 +402,14 @@ function BirthFormFields({ hash }: { hash: string }) {
               />
             </div>
             <div className="col-span-2">
-              <label htmlFor="timezone" className={labelClass}>
-                เขตเวลา
-              </label>
+              <label htmlFor="timezone" className={labelClass}>{t("เขตเวลา", "Time zone")}</label>
               <select
                 id="timezone"
                 className="field"
                 value={values.timezone}
                 onChange={(e) => update({ timezone: e.target.value }, "coordinates")}
               >
-                <option value="">{city ? `ตามเมืองที่เลือก (${city.timezone})` : "ตามเมืองที่เลือก"}</option>
+                <option value="">{city ? t(`ตามเมืองที่เลือก (${city.timezone})`, `Same as the chosen city (${city.timezone})`) : t("ตามเมืองที่เลือก", "Same as the chosen city")}</option>
                 {TIME_ZONES.map((z) => (
                   <option key={z} value={z}>
                     {z}
@@ -447,15 +423,15 @@ function BirthFormFields({ hash }: { hash: string }) {
       </Group>
 
       <Group
-        legend="เพศกำเนิด (ไม่บังคับ)"
-        hint="ใช้เฉพาะโหมดจีน เพื่อหาทิศทางของวัยจร 10 ปี ไม่มีผลกับคำทำนายส่วนอื่น"
+        legend={t("เพศกำเนิด (ไม่บังคับ)", "Sex at birth (optional)")}
+        hint={t("ใช้เฉพาะโหมดจีน เพื่อหาทิศทางของวัยจร 10 ปี ไม่มีผลกับคำทำนายส่วนอื่น", "Used only in the Chinese reading, to find the direction of the ten-year luck pillars. It does not affect anything else.")}
       >
         <div
           className="inline-grid grid-cols-3 rounded border border-[#4a5468] p-1"
           role="radiogroup"
-          aria-label="เพศกำเนิด"
+          aria-label={t("เพศกำเนิด", "Sex at birth")}
         >
-          {SEXES.map(({ id, label }) => (
+          {sexesOf(t).map(({ id, label }) => (
             <label
               key={id}
               className={`flex min-h-10 cursor-pointer items-center justify-center rounded-sm px-5 has-focus-visible:outline-2 has-focus-visible:outline-gold ${
@@ -477,11 +453,9 @@ function BirthFormFields({ hash }: { hash: string }) {
 
       <div>
         <button type="submit" className="btn btn-gold w-full text-lg" disabled={submitting}>
-          {submitting ? "กำลังผูกดวง" : "อ่านดวงของฉัน"}
+          {submitting ? t("กำลังผูกดวง", "Casting your chart") : t("อ่านดวงของฉัน", "Read my chart")}
         </button>
-        <p className="mt-3 text-center text-[0.9375rem] leading-relaxed text-mist">
-          คำนวณในเครื่องของคุณทั้งหมด ไม่มีการส่งหรือบันทึกข้อมูล
-        </p>
+        <p className="mt-3 text-center text-[0.9375rem] leading-relaxed text-mist">{t("คำนวณในเครื่องของคุณทั้งหมด ไม่มีการส่งหรือบันทึกข้อมูล", "Everything is calculated on your device. Nothing is sent or saved.")}</p>
       </div>
     </form>
   );
