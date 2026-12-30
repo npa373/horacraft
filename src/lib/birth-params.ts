@@ -1,3 +1,4 @@
+import type { BirthSex } from "./astrology/bazi";
 import type { BirthInput } from "./astrology/chart";
 import { isValidDate, isValidTimeZone, type CalendarDate, type ClockTime } from "./astrology/time";
 import { findCity, placeLabel } from "./places";
@@ -14,6 +15,8 @@ export interface BirthRecord {
   cityId: string | null;
   /** พิกัดที่กรอกเอง มีผลเหนือพิกัดของเมือง */
   custom: { lat: number; lng: number; timezone: string } | null;
+  /** เพศกำเนิด ไม่บังคับ */
+  sex?: BirthSex;
 }
 
 export const MIN_YEAR = 1900;
@@ -44,6 +47,7 @@ export function encodeBirth(r: BirthRecord): string {
     p.set("lng", String(r.custom.lng));
     p.set("tz", r.custom.timezone);
   }
+  if (r.sex) p.set("g", r.sex === "male" ? "m" : "f");
   return p.toString();
 }
 
@@ -75,7 +79,8 @@ export function decodeBirth(hash: string): BirthRecord | null {
     custom = { lat, lng, timezone };
   }
   if (!cityId && !custom) return null;
-  return { firstName, lastName, date, time, cityId, custom };
+  const sex = ({ m: "male", f: "female" } as const)[p.get("g") ?? ""];
+  return { firstName, lastName, date, time, cityId, custom, ...(sex && { sex }) };
 }
 
 export function toBirthInput(r: BirthRecord): BirthInput {
@@ -90,5 +95,6 @@ export function toBirthInput(r: BirthRecord): BirthInput {
     date: r.date,
     time: r.time,
     place: { label, lat, lng, timezone },
+    sex: r.sex,
   };
 }

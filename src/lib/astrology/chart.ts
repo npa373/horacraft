@@ -18,7 +18,13 @@ import {
   tropicalLongitude,
 } from "./ephemeris";
 import { analyseName, type NameAnalysis } from "./name";
-import { computeFourPillars, type FourPillars } from "./bazi";
+import {
+  computeFourPillars,
+  computeLuckCycle,
+  type BirthSex,
+  type FourPillars,
+  type LuckCycle,
+} from "./bazi";
 import { thaksaTable, type ThaksaRow } from "./thaksa";
 import {
   thaiBirthDay,
@@ -44,6 +50,8 @@ export interface BirthInput {
   /** null = ไม่ทราบเวลาเกิด */
   time: ClockTime | null;
   place: BirthPlace;
+  /** เพศกำเนิด ใช้เฉพาะหาทิศทางวัยจรแบบจีน ไม่บังคับ */
+  sex?: BirthSex;
 }
 
 export interface PlanetPosition {
@@ -98,6 +106,8 @@ export interface NatalChart {
   western: WesternChart;
   /** ซื่อจู่ปาจื้อ คำนวณจากเวลาท้องถิ่นของสถานที่เกิด */
   bazi: FourPillars;
+  /** null เมื่อไม่ได้ระบุเพศกำเนิด */
+  luck: LuckCycle | null;
 }
 
 const signOf = (longitude: number) => Math.floor(mod(longitude, 360) / 30);
@@ -146,6 +156,8 @@ export function computeChart(input: BirthInput): NatalChart {
   const westernSigns = [westernSun, westernMoon, ...(westernRising === null ? [] : [westernRising])];
   for (const longitude of westernSigns) westernBalance[WESTERN_SIGNS[signOf(longitude)].element]++;
 
+  const bazi = computeFourPillars(date, time, place.timezone, place.lng);
+
   let sunSignUncertain = false;
   if (!time) {
     const start = zonedToUtc(date, { hour: 0, minute: 0 }, place.timezone).utcMs;
@@ -174,7 +186,8 @@ export function computeChart(input: BirthInput): NatalChart {
     }),
     thaksa: thaksaTable(day.planet),
     name: analyseName(input.firstName, input.lastName, day.planet),
-    bazi: computeFourPillars(date, time, place.timezone, place.lng),
+    bazi,
+    luck: input.sex ? computeLuckCycle(bazi, instant.utcMs, input.sex) : null,
     western: {
       sun: { sign: signOf(westernSun), degree: mod(westernSun, 30) },
       moon: { sign: signOf(westernMoon), degree: mod(westernMoon, 30) },

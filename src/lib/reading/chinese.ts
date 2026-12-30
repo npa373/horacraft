@@ -7,6 +7,7 @@ import {
   annualPillar,
   baziYearOf,
   clashes,
+  dateAtAge,
   elementOfGroup,
   groupOf,
   harmonyOf,
@@ -17,6 +18,7 @@ import {
   trineOf,
   type GodGroup,
   type NatalChart,
+  type Pillar,
 } from "@/lib/astrology";
 import {
   ANNUAL_GROUP,
@@ -24,6 +26,7 @@ import {
   CHILD_GROUP,
   CHINESE_ELEMENT,
   DAY_MASTER,
+  DECADE_GROUP,
   DOMINANT_GROUP,
   GROUP_NAMES,
   PARENT_GROUP,
@@ -35,7 +38,9 @@ import {
   YEAR_ANIMAL,
 } from "./corpus/chinese";
 import { WESTERN_HEALTH_NOTE } from "./corpus/western";
+import { formatAge } from "@/lib/format";
 import type {
+  ChineseDecade,
   ChineseReading,
   ChineseTimelineReading,
   ChineseYear,
@@ -265,7 +270,64 @@ function yearRelations(chart: NatalChart, branch: number): string[] {
   return out;
 }
 
-function readTimeline({ chart, today }: ReadingContext): ChineseTimelineReading {
+/** จำนวนตัวอักษรของเสาที่เป็นธาตุเสริมดวง 0–2 */
+const supportOf = (chart: NatalChart, p: Pillar) =>
+  [p.stem, mainStemOf(p.branch)].filter((s) => chart.bazi.favourable.includes(STEMS[s].element)).length;
+
+const SUPPORT_TEXT = ["ช่วงที่ต้องใช้แรงของตัวเอง", "มีแรงหนุนบางส่วน", "แรงหนุนเต็มทั้งก้านและกิ่ง"] as const;
+
+function decadeRelations(chart: NatalChart, branch: number): string[] {
+  const out: string[] = [];
+  if (clashes(branch, chart.bazi.year.branch)) {
+    out.push("กิ่งของวัยจรนี้ปะทะกับปีเกิด มักมีการย้ายที่ เปลี่ยนสภาพแวดล้อม หรือห่างจากรากเดิม");
+  }
+  if (clashes(branch, chart.bazi.month.branch)) {
+    out.push("ปะทะกับเสาเดือน เรื่องงานหรือครอบครัวเดิมอาจต้องปรับรูปแบบใหม่");
+  }
+  if (clashes(branch, chart.bazi.day.branch)) {
+    out.push("ปะทะกับเรือนคู่ ความสัมพันธ์ใกล้ตัวต้องการเวลาและการพูดคุยมากขึ้น");
+  } else if (branch === harmonyOf(chart.bazi.day.branch)) {
+    out.push("เป็นมิตรกับเรือนคู่ ความสัมพันธ์และความร่วมมือมักราบรื่นขึ้น");
+  }
+  return out;
+}
+
+function readLuck({ chart, today }: ReadingContext): ChineseTimelineReading["luck"] {
+  if (!chart.luck) return null;
+  const birth = chart.input.date;
+  const age = ageOn(birth, today);
+  const decades: ChineseDecade[] = chart.luck.pillars.map(({ pillar, startAge, endAge }) => ({
+    pillar,
+    startAge,
+    endAge,
+    starts: dateAtAge(birth, startAge),
+    ends: dateAtAge(birth, endAge),
+    title: DECADE_GROUP[stemGroup(chart, pillar.stem)].title,
+    support: SUPPORT_TEXT[supportOf(chart, pillar)],
+    firstHalf: DECADE_GROUP[stemGroup(chart, pillar.stem)].first,
+    secondHalf: DECADE_GROUP[branchGroup(chart, pillar.branch)].second,
+    relations: decadeRelations(chart, pillar.branch),
+    status: age >= endAge ? "past" : age >= startAge ? "current" : "future",
+  }));
+  const current = decades.find((d) => d.status === "current");
+  return {
+    summary: [
+      `วัยจรแรกเริ่มเมื่ออายุ ${formatAge(chart.luck.startAge)} และเปลี่ยนทุกสิบปี`,
+      current
+        ? `ตอนนี้คุณอยู่ในวัยจร ${pillarHan(current.pillar)} ${current.title}`
+        : age < chart.luck.startAge
+          ? "ตอนนี้ยังไม่ถึงวัยจรแรก ช่วงนี้อ่านจากเสาเดือน"
+          : "",
+      chart.input.time ? "" : "เมื่อไม่ทราบเวลาเกิด อายุเริ่มอาจคลาดได้ราวสองเดือน",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    decades,
+  };
+}
+
+function readTimeline(context: ReadingContext): ChineseTimelineReading {
+  const { chart, today } = context;
   const { bazi } = chart;
   const age = Math.floor(Math.max(0, ageOn(chart.input.date, today)));
   const stages = PILLAR_STAGES.map((s) => {
@@ -299,8 +361,9 @@ function readTimeline({ chart, today }: ReadingContext): ChineseTimelineReading 
   });
 
   return {
-    summary: `อ่านจากช่วงวัยของเสาทั้งสี่และปีจรสิบปีข้างหน้า ปีแบบจีนเริ่มที่สารทลี่ชุน (立春) ราว 4 กุมภาพันธ์ ตอนนี้คุณอายุ ${age} ปี`,
+    summary: `อ่านจากวัยจรสิบปี ปีจร และช่วงวัยของเสาทั้งสี่ ปีแบบจีนเริ่มที่สารทลี่ชุน (立春) ราว 4 กุมภาพันธ์ ตอนนี้คุณอายุ ${age} ปี`,
     age,
+    luck: readLuck(context),
     stages,
     years,
   };

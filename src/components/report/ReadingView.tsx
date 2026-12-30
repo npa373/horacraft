@@ -113,7 +113,7 @@ export function ReadingView() {
   const timelineSubtitle = {
     thai: "อ่านจากดาวเสวยอายุและดาวแทรกตามมหาทักษา",
     western: "อ่านจากช่วงวัยและวัฏจักรดาวสำคัญ",
-    chinese: "อ่านจากเสาทั้งสี่และปีจร",
+    chinese: "อ่านจากวัยจร ปีจร และเสาทั้งสี่",
   }[mode];
 
   return (
@@ -150,7 +150,9 @@ export function ReadingView() {
       <Section id="timeline" title="แผนที่ชีวิตตามช่วงอายุ" subtitle={timelineSubtitle}>
         {mode === "thai" && <Timeline key={hash} chart={chart} timeline={reading.timeline} />}
         {mode === "western" && <WesternTimeline timeline={reading.western.timeline} />}
-        {mode === "chinese" && <ChineseTimeline timeline={reading.chinese.timeline} />}
+        {mode === "chinese" && (
+          <ChineseTimeline timeline={reading.chinese.timeline} editHref={`/${hash}`} />
+        )}
       </Section>
 
       <div className="border-t border-line bg-surface">

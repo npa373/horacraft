@@ -105,6 +105,9 @@ export function summaryText(chart: NatalChart, reading: Reading, url: string, mo
         "แผนที่ชีวิต",
         [
           c.timeline.summary,
+          ...(c.timeline.luck?.decades ?? []).map(
+            (d) => `• วัยจร ${pillarHan(d.pillar)} อายุ ${Math.floor(d.startAge)}–${Math.floor(d.endAge)} ปี ${d.title}${d.status === "current" ? " (ปัจจุบัน)" : ""}`,
+          ),
           ...c.timeline.years.map(
             (y) => `• พ.ศ. ${y.year + 543} ปี${BRANCHES[y.pillar.branch].animal} ${y.title}${y.status === "current" ? " (ปีนี้)" : ""}`,
           ),

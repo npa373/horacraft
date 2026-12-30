@@ -145,9 +145,28 @@ export interface ChineseYear {
   status: "current" | "future";
 }
 
+/** วัยจรสิบปี (大運) */
+export interface ChineseDecade {
+  pillar: Pillar;
+  startAge: number;
+  endAge: number;
+  starts: CalendarDate;
+  ends: CalendarDate;
+  title: string;
+  /** แรงหนุนต่อดวง นับจากก้านและกิ่งที่เป็นธาตุเสริม */
+  support: string;
+  /** ห้าปีแรกอ่านจากก้าน ห้าปีหลังอ่านจากกิ่ง */
+  firstHalf: string;
+  secondHalf: string;
+  relations: string[];
+  status: "past" | "current" | "future";
+}
+
 export interface ChineseTimelineReading {
   summary: string;
   age: number;
+  /** null เมื่อไม่ได้ระบุเพศกำเนิด */
+  luck: { summary: string; decades: ChineseDecade[] } | null;
   stages: WesternStage[];
   years: ChineseYear[];
 }

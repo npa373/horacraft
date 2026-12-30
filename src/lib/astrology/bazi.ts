@@ -250,6 +250,52 @@ export function computeFourPillars(
   };
 }
 
+export type BirthSex = "male" | "female";
+
+export interface LuckPillar {
+  pillar: Pillar;
+  /** อายุจริงเป็นปี (มีเศษ) */
+  startAge: number;
+  endAge: number;
+}
+
+/** วัยจรสิบปี (大運) */
+export interface LuckCycle {
+  forward: boolean;
+  startAge: number;
+  pillars: LuckPillar[];
+}
+
+const DAY_MS = 86_400_000;
+const LUCK_COUNT = 9;
+
+/**
+ * วัยจรนับจากเสาเดือน เดินหน้าเมื่อชายเกิดปีหยางหรือหญิงเกิดปีหยิน นอกนั้นถอยหลัง
+ * อายุเริ่ม = จำนวนวันจากเกิดถึงสารทถัดไป (หรือสารทก่อนหน้า) โดยสามวันเท่ากับหนึ่งปี
+ */
+export function computeLuckCycle(pillars: FourPillars, utcMs: number, sex: BirthSex): LuckCycle {
+  const forward = (pillars.year.stem % 2 === 0) === (sex === "male");
+  const target = mod(TERM_OFFSET + 30 * (monthIndexAt(utcMs) + (forward ? 1 : 0)), 360);
+  // เดือนสุริยคติยาวไม่เกิน 32 วัน จึงพบสารทเพียงครั้งเดียวในช่วงที่ค้น
+  const from = forward ? utcMs : utcMs - 33 * DAY_MS;
+  const term = SearchSunLongitude(target, new AstroTime(new Date(from)), 34);
+  if (!term) throw new Error("solar-term-not-found");
+  const startAge = Math.abs(term.date.getTime() - utcMs) / (3 * DAY_MS);
+  const step = forward ? 1 : -1;
+  return {
+    forward,
+    startAge,
+    pillars: Array.from({ length: LUCK_COUNT }, (_, i) => ({
+      pillar: {
+        stem: mod(pillars.month.stem + step * (i + 1), 10),
+        branch: mod(pillars.month.branch + step * (i + 1), 12),
+      },
+      startAge: startAge + i * 10,
+      endAge: startAge + (i + 1) * 10,
+    })),
+  };
+}
+
 /** ปีนักษัตรแบบปาจื้อที่กำลังอยู่ ณ วันนั้น ถ้ายังไม่ถึง 立春 นับเป็นปีก่อน */
 export const baziYearOf = (date: CalendarDate): number =>
   Date.UTC(date.year, date.month - 1, date.day, 12) < lichunInstant(date.year) ? date.year - 1 : date.year;

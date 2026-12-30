@@ -62,6 +62,12 @@ function Group({ legend, hint, children }: { legend: string; hint?: string; chil
   );
 }
 
+const SEXES = [
+  { id: "", label: "ไม่ระบุ" },
+  { id: "male", label: "ชาย" },
+  { id: "female", label: "หญิง" },
+] as const;
+
 const labelClass = "mb-1.5 block text-[0.9375rem] text-mist";
 
 export function BirthForm() {
@@ -438,6 +444,35 @@ function BirthFormFields({ hash }: { hash: string }) {
           </div>
           <FieldError id="coordinates-error">{errors.coordinates}</FieldError>
         </details>
+      </Group>
+
+      <Group
+        legend="เพศกำเนิด (ไม่บังคับ)"
+        hint="ใช้เฉพาะโหมดจีน เพื่อหาทิศทางของวัยจร 10 ปี ไม่มีผลกับคำทำนายส่วนอื่น"
+      >
+        <div
+          className="inline-grid grid-cols-3 rounded border border-[#4a5468] p-1"
+          role="radiogroup"
+          aria-label="เพศกำเนิด"
+        >
+          {SEXES.map(({ id, label }) => (
+            <label
+              key={id}
+              className={`flex min-h-10 cursor-pointer items-center justify-center rounded-sm px-5 has-focus-visible:outline-2 has-focus-visible:outline-gold ${
+                values.sex === id ? "bg-gold font-medium text-midnight" : "text-mist hover:text-ivory"
+              }`}
+            >
+              <input
+                type="radio"
+                name="sex"
+                className="sr-only"
+                checked={values.sex === id}
+                onChange={() => update({ sex: id })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
       </Group>
 
       <div>

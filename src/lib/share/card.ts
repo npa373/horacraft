@@ -208,6 +208,10 @@ export async function renderCard(
   const westernLine = `Sun ${WESTERN_SIGNS[western.sun.sign].name} · Moon ${WESTERN_SIGNS[western.moon.sign].name} · Rising ${western.rising ? WESTERN_SIGNS[western.rising.sign].name : "–"}`;
   const annual = reading.chinese.timeline.years[0];
   const annualLine = `ปี พ.ศ. ${annual.year + 543} ${BRANCHES[annual.pillar.branch].animal} (${pillarHan(annual.pillar)})`;
+  const decade = reading.chinese.timeline.luck?.decades.find((d) => d.status === "current");
+  const decadeLine = decade
+    ? `วัยจร ${pillarHan(decade.pillar)} (${Math.floor(decade.startAge)}–${Math.floor(decade.endAge)} ปี) ${decade.title}`
+    : "";
   // บรรทัดใต้ผังบอกผลของอีกระบบ ให้การ์ดใบเดียวเห็นได้มากกว่าหนึ่งระบบ
   const secondLine =
     mode === "thai"
@@ -217,7 +221,7 @@ export async function renderCard(
         : `นักษัตรปี${BRANCHES[chart.bazi.year.branch].animal} · ผังดวงไทย ${lagnaTitle(chart)}`;
   const topic = `${band.trend === "guard" ? "ใส่ใจเรื่อง" : "เด่นเรื่อง"}${band.topic}`;
 
-  const sample = `${title}${epithet}${definition}${topic}${displayName(chart)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}${secondLine}${westernLine}${annualLine}${annual.title}`;
+  const sample = `${title}${epithet}${definition}${topic}${displayName(chart)}ล๐๑๒๓๔๕๖๗๘๙${SITE_NAME}${secondLine}${westernLine}${annualLine}${annual.title}${decadeLine}`;
   await Promise.all(
     [`500 40px ${fonts.serif}`, `600 40px ${fonts.serif}`, `700 40px ${fonts.serif}`,
      `400 40px ${fonts.sans}`, `500 40px ${fonts.sans}`, `600 40px ${fonts.sans}`]
@@ -273,6 +277,7 @@ export async function renderCard(
   if (mode === "chinese") {
     text(annualLine, divider + 70, `400 34px ${fonts.sans}, ${HAN_FONT}`, COLOR.mist);
     text(annual.title, divider + 146, `600 50px ${fonts.serif}`, COLOR.ivory);
+    if (decade) text(decadeLine, divider + 212, `400 34px ${fonts.sans}, ${HAN_FONT}`, COLOR.ivory);
   } else {
     text(`อายุ ${age} ปี อยู่ใน${band.stage} (${band.label})`, divider + 70, `400 34px ${fonts.sans}`, COLOR.mist);
 

@@ -1,3 +1,4 @@
+import type { BirthSex } from "./astrology/bazi";
 import {
   buddhistToGregorianYear,
   gregorianToBuddhistYear,
@@ -28,6 +29,8 @@ export interface BirthFormValues {
   lat: string;
   lng: string;
   timezone: string;
+  /** "" = ไม่ระบุ */
+  sex: BirthSex | "";
 }
 
 export type BirthFormErrors = Partial<
@@ -49,6 +52,7 @@ export const EMPTY_FORM: BirthFormValues = {
   lat: "",
   lng: "",
   timezone: "",
+  sex: "",
 };
 
 export function formFromRecord(r: BirthRecord): BirthFormValues {
@@ -68,6 +72,7 @@ export function formFromRecord(r: BirthRecord): BirthFormValues {
     lat: r.custom ? String(r.custom.lat) : "",
     lng: r.custom ? String(r.custom.lng) : "",
     timezone: r.custom && r.custom.timezone !== city?.timezone ? r.custom.timezone : "",
+    sex: r.sex ?? "",
   };
 }
 
@@ -173,6 +178,7 @@ export function validateBirthForm(
       time,
       cityId: city?.id ?? null,
       custom,
+      ...(values.sex && { sex: values.sex }),
     },
   };
 }
