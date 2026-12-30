@@ -10,12 +10,14 @@ import { modeTitle, pillarsLine, westernSunTitle } from "@/lib/share/summary";
 import { LogoMark } from "../Logo";
 import { BlockList, Notice, Section } from "./Blocks";
 import { ChineseTimeline } from "./ChineseTimeline";
+import { DivisionalCharts } from "./DivisionalCharts";
 import { NameAnalysis } from "./NameAnalysis";
 import { Overview, PlanetTable } from "./Overview";
 import { SystemCompare } from "./SystemCompare";
 import { SectionNav, type NavItem } from "./SectionNav";
 import { ShareActions } from "./ShareActions";
 import { Timeline } from "./Timeline";
+import { Transits } from "./Transits";
 import { WesternTimeline } from "./WesternTimeline";
 
 const NAV: readonly NavItem[] = [
@@ -26,6 +28,9 @@ const NAV: readonly NavItem[] = [
   { id: "family", label: "ครอบครัว" },
   { id: "timeline", label: "แผนที่ชีวิต" },
 ];
+
+/** ดาวจรมีเฉพาะโหมดไทย วางถัดจากพื้นดวง */
+const THAI_NAV: readonly NavItem[] = [NAV[0], { id: "transits", label: "ดาวจรตอนนี้" }, ...NAV.slice(1)];
 
 function Message({ title, text, action }: { title: string; text: string; action?: boolean }) {
   return (
@@ -120,7 +125,7 @@ export function ReadingView() {
     <main>
       <SystemCompare chart={chart} mode={mode} onModeChange={setMode} />
       <Overview key={hash} chart={chart} reading={reading} editHref={`/${hash}`} mode={mode} />
-      <SectionNav items={NAV} />
+      <SectionNav items={mode === "thai" ? THAI_NAV : NAV} />
 
       <Section
         id="overview"
@@ -132,9 +137,15 @@ export function ReadingView() {
           <div className="mt-14 grid gap-14">
             <NameAnalysis chart={chart} reading={reading.overview.name} />
             <PlanetTable chart={chart} />
+            <DivisionalCharts chart={chart} />
           </div>
         )}
       </Section>
+      {mode === "thai" && (
+        <Section id="transits" title="ดาวจรตอนนี้" subtitle="ดาวบนฟ้าวันนี้กำลังเดินผ่านภพไหนของคุณ">
+          <Transits transits={reading.transits} />
+        </Section>
+      )}
       <Section id="finance" title="การเงิน" subtitle={subtitle(1, 10)}>
         <Theme theme={themes.finance} />
       </Section>

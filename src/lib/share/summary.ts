@@ -1,6 +1,8 @@
 import {
   BRANCHES,
   ELEMENTS,
+  HOUSES,
+  PLANETS,
   SIGNS,
   STEMS,
   WESTERN_SIGNS,
@@ -122,6 +124,12 @@ export function summaryText(chart: NatalChart, reading: Reading, url: string, mo
     ...header,
     `${lagnaTitle(chart)} ธาตุ${ELEMENTS[chart.element].name}\n“${overview.epithet}” ${overview.definition}`,
     section("พื้นดวง", `${overview.summary}\nจุดแข็ง: ${overview.strengths.join(", ")}`),
+    section(
+      "ดาวจรตอนนี้",
+      reading.transits.slow
+        .map((t) => `• ${PLANETS[t.planet].name}จรภพ${HOUSES[t.house].name}: ${t.text}`)
+        .join("\n"),
+    ),
     section("การเงิน", reading.finance.summary),
     section("ความรัก", reading.love.summary),
     section("สุขภาพ", reading.health.summary),

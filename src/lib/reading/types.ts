@@ -7,8 +7,9 @@ import type {
   ThaksaPlanet,
 } from "@/lib/astrology";
 import type { Trend } from "./corpus/timeline";
+import type { TransitReading } from "./transits";
 
-export type { Trend };
+export type { Trend, TransitReading };
 
 export interface ReadingBlock {
   heading: string;
@@ -187,6 +188,7 @@ export interface Reading {
   health: ThemeReading;
   family: ThemeReading;
   timeline: TimelineReading;
+  transits: TransitReading;
   western: WesternReading;
   chinese: ChineseReading;
 }

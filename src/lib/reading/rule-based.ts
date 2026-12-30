@@ -2,12 +2,16 @@ import {
   DIGNITY_NAMES,
   ELEMENTS,
   HOUSES,
+  LUNAR_MANSIONS,
+  MANSION_GROUPS,
   PLANETS,
   SIGNS,
   lordOfHouse,
+  lunarMansion,
   mod,
   planetIn,
   planetsInHouse,
+  siderealLongitude,
   type ElementId,
   type NatalChart,
   type PlanetId,
@@ -43,8 +47,10 @@ import {
   SELF_LORD_IN_HOUSE,
 } from "./corpus/overview";
 import { LAGNA_TEXT, MOON_TEXT } from "./corpus/signs";
+import { MANSION_GROUP_TEXT, MANSION_TEXT } from "./corpus/transits";
 import { buildTimeline } from "./timeline";
 import { readChinese } from "./chinese";
+import { readTransits } from "./transits";
 import { readWestern } from "./western";
 import type {
   NameReading,
@@ -126,6 +132,28 @@ function readElement(chart: NatalChart): ReadingBlock {
       mix + lack,
       ELEMENT_TEXT[chart.element].balance,
     ],
+  };
+}
+
+/** นักษัตรฤกษ์กำเนิดจากตำแหน่งจันทร์ */
+function readMansion(chart: NatalChart): ReadingBlock {
+  const mansion = lunarMansion(planetIn(chart, 2).longitude);
+  const name = (index: number) => LUNAR_MANSIONS[index];
+  const paragraphs = [`${MANSION_TEXT[mansion.index]} ${MANSION_GROUP_TEXT[mansion.group]}`];
+  let pada = ` บาทที่ ${mansion.pada}`;
+  if (!chart.input.time) {
+    // จันทร์เดินราว 13° ต่อวัน จึงดูฤกษ์ตอนต้นวันและปลายวันด้วย
+    pada = "";
+    const at = (hours: number) => lunarMansion(siderealLongitude(2, chart.instant.utcMs + hours * 3_600_000)).index;
+    const others = [...new Set([at(-12), at(12)])].filter((i) => i !== mansion.index).map(name);
+    if (others.length) {
+      paragraphs.push(`เพราะยังไม่ทราบเวลาเกิด ฤกษ์ของคุณอาจเป็นฤกษ์${others.join("หรือฤกษ์")}ได้ ที่แสดงไว้คือฤกษ์ตอนเที่ยงวัน`);
+    }
+  }
+  return {
+    heading: `นักษัตรฤกษ์กำเนิด: ${name(mansion.index)}`,
+    basis: `ฤกษ์ที่ ${mansion.index + 1} จาก 27${pada} · หมวด${MANSION_GROUPS[mansion.group]}`,
+    paragraphs,
   };
 }
 
@@ -213,6 +241,7 @@ function readOverview(chart: NatalChart): OverviewReading {
         basis: `จันทร์สถิตราศี${SIGNS[moon.sign].name}`,
         paragraphs: [MOON_TEXT[moon.sign]],
       },
+      readMansion(chart),
       {
         heading: "นิสัยตามวันเกิด",
         basis: `เกิด${chart.day.label}ตามการนับวันแบบไทย`,
@@ -343,6 +372,7 @@ export function buildRuleBasedReading(context: ReadingContext): Reading {
     health: readHealth(chart),
     family: readFamily(chart),
     timeline: buildTimeline(context),
+    transits: readTransits(context),
     western: readWestern(context),
     chinese: readChinese(context),
   };

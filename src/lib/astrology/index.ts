@@ -14,3 +14,5 @@ export {
   tropicalLongitude,
 } from "./ephemeris";
 export * from "./bazi";
+export * from "./transits";
+export * from "./varga";

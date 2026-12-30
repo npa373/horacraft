@@ -66,6 +66,22 @@ export function BlockList({ blocks }: { blocks: readonly ReadingBlock[] }) {
   );
 }
 
+/** ลูกศรของหัวข้อที่พับได้ ใช้ใน <summary> ของ <details className="group"> */
+export function Chevron() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className="size-3.5 shrink-0 fill-none stroke-gold transition-transform group-open:rotate-90"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M5.5 3 10.5 8 5.5 13" />
+    </svg>
+  );
+}
+
 export function Notice({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-3 rounded border border-line bg-surface px-4 py-3 text-[0.9375rem] leading-relaxed">
