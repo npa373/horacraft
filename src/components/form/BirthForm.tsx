@@ -13,7 +13,7 @@ import {
   type BirthFormValues,
   type Era,
 } from "@/lib/birth-form";
-import { NAME_MAX, decodeBirth, encodeBirth } from "@/lib/birth-params";
+import { MIN_YEAR, NAME_MAX, decodeBirth, encodeBirth } from "@/lib/birth-params";
 import { THAI_MONTHS, WEEKDAYS } from "@/lib/format";
 import { parseDayKey, useHash, useTodayKey } from "@/lib/hooks";
 import { CITIES, COUNTRIES, citiesOf, findCity } from "@/lib/places";
@@ -96,6 +96,13 @@ function BirthFormFields({ hash }: { hash: string }) {
       })),
     [values.country],
   );
+
+  // ปีเริ่มจากปีปัจจุบันลงไปถึงปีขั้นต่ำ เลือกจากรายการแบบเลื่อนได้
+  const yearOptions = useMemo(() => {
+    const maxCE = todayKey ? parseDayKey(todayKey).year : 2100;
+    const be = values.era === "BE";
+    return Array.from({ length: maxCE - MIN_YEAR + 1 }, (_, i) => String(maxCE - i + (be ? 543 : 0)));
+  }, [todayKey, values.era]);
 
   const parsedDate = todayKey ? parseFormDate(values, parseDayKey(todayKey)) : null;
   const city = findCity(values.cityId);
@@ -224,16 +231,20 @@ function BirthFormFields({ hash }: { hash: string }) {
             <label htmlFor="birth-year" className={labelClass}>
               ปี {values.era === "BE" ? "พ.ศ." : "ค.ศ."}
             </label>
-            <input
+            <select
               id="birth-year"
-              className="field"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder={values.era === "BE" ? "2538" : "1995"}
+              className="field px-2.5 tabular-nums"
               value={values.year}
-              onChange={(e) => update({ year: e.target.value.replace(/\D/g, "") }, "date")}
+              onChange={(e) => update({ year: e.target.value }, "date")}
               aria-invalid={Boolean(errors.date) || undefined}
-            />
+            >
+              <option value="">ปี</option>
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <div id="birth-date-note" aria-live="polite">

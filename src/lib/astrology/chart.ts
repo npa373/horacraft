@@ -18,6 +18,7 @@ import {
   tropicalLongitude,
 } from "./ephemeris";
 import { analyseName, type NameAnalysis } from "./name";
+import { computeFourPillars, type FourPillars } from "./bazi";
 import { thaksaTable, type ThaksaRow } from "./thaksa";
 import {
   thaiBirthDay,
@@ -95,6 +96,8 @@ export interface NatalChart {
   thaksa: ThaksaRow[];
   name: NameAnalysis;
   western: WesternChart;
+  /** ซื่อจู่ปาจื้อ คำนวณจากเวลาท้องถิ่นของสถานที่เกิด */
+  bazi: FourPillars;
 }
 
 const signOf = (longitude: number) => Math.floor(mod(longitude, 360) / 30);
@@ -171,6 +174,7 @@ export function computeChart(input: BirthInput): NatalChart {
     }),
     thaksa: thaksaTable(day.planet),
     name: analyseName(input.firstName, input.lastName, day.planet),
+    bazi: computeFourPillars(date, time, place.timezone),
     western: {
       sun: { sign: signOf(westernSun), degree: mod(westernSun, 30) },
       moon: { sign: signOf(westernMoon), degree: mod(westernMoon, 30) },

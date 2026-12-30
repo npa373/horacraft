@@ -12,6 +12,7 @@ import { BlockList, Notice, Section } from "./Blocks";
 import { NameAnalysis } from "./NameAnalysis";
 import { Overview, PlanetTable } from "./Overview";
 import { SystemCompare } from "./SystemCompare";
+import { FourPillarsTable } from "./FourPillars";
 import { SectionNav, type NavItem } from "./SectionNav";
 import { ShareActions } from "./ShareActions";
 import { Timeline } from "./Timeline";
@@ -118,6 +119,7 @@ export function ReadingView() {
             <BlockList blocks={reading.overview.blocks} />
             <div className="mt-14 grid gap-14">
               <NameAnalysis chart={chart} reading={reading.overview.name} />
+              <FourPillarsTable chart={chart} />
               <PlanetTable chart={chart} />
             </div>
           </>
